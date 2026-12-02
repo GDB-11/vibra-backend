@@ -23,6 +23,8 @@ public sealed class CatalogApi : IAsyncDisposable
             builder.UseSetting("ConnectionStrings:Postgres", connectionString);
             builder.UseSetting("Database:MigrateOnStartup", "true");
             builder.UseSetting("Jwt:SigningKey", "clave-solo-para-pruebas-0123456789abcdef");
+            builder.UseSetting("Streaming:CdnBaseUrl", "https://cdn.example.test");
+            builder.UseSetting("Streaming:SigningKey", "clave-de-streaming-solo-para-pruebas-0123456789");
 
             foreach (var (key, value) in settings)
                 builder.UseSetting(key, value);

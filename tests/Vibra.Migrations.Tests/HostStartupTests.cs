@@ -48,5 +48,7 @@ public sealed class HostStartupTests : IClassFixture<PostgresFixture>
             builder.UseEnvironment("Testing");
             builder.UseSetting("ConnectionStrings:Postgres", connectionString);
             builder.UseSetting("Jwt:SigningKey", "clave-solo-para-pruebas-0123456789abcdef");
+            builder.UseSetting("Streaming:CdnBaseUrl", "https://cdn.example.test");
+            builder.UseSetting("Streaming:SigningKey", "clave-de-streaming-solo-para-pruebas-0123456789");
         });
 }

@@ -131,6 +131,22 @@ Todas las lecturas requieren sesión. Solo muestran las pistas `Ready`; un álbu
 
 **Limitación:** los anchos no se guardan por álbum, así que todas las portadas deben existir en los anchos configurados. La ingesta (Sprint 3) tendrá que resolver otros tamaños de origen.
 
+## Reproducción
+
+`GET /v1/tracks/{id}/stream` (`getTrackStream`) devuelve `{ "url", "expiresAt" }`: una URL firmada de corta duración al archivo completo de la pista. Los bytes de audio nunca pasan por la API: el cliente los pide a la CDN.
+
+- **Respuestas:** 200, 400 (cualquier parámetro de consulta), 401, 404 (`track-not-found` si la pista no existe o no está lista; `audio-not-available` si no tiene archivo completo) y 500.
+- **Formato de la URL:** `{Streaming:CdnBaseUrl}/tracks/{FileKey}.flac?exp={segundos Unix}&sig={firma}`. La firma es base64url (sin relleno) de `HMAC-SHA256(Streaming:SigningKey, "tracks/{FileKey}.flac\n{exp}")`. El Worker de la CDN debe recalcularla con la misma clave y rechazar con 403 las URL sin firma, alteradas o expiradas.
+- **Registros:** nunca se registra una URL firmada completa.
+
+| Opción | Valor |
+|---|---|
+| `Streaming:CdnBaseUrl` | URL https de la CDN, sin consulta. Obligatoria: la API no arranca sin ella |
+| `Streaming:SigningKey` | Secreto de al menos 32 caracteres. Obligatorio. Usa `dotnet user-secrets set "Streaming:SigningKey" "$(openssl rand -base64 48)" --project src/Vibra.Api` o `Streaming__SigningKey` en despliegue |
+| `Streaming:UrlLifetime` | Vigencia de la URL, entre 1 minuto y 1 hora. 15 minutos por defecto; debe superar la duración de la pista |
+
+**Limitaciones conocidas:** hasta el Sprint 2 (Billing) cualquier usuario autenticado obtiene la pista completa. Después, `IEntitlementService.CanPlay` decidirá y, sin derecho, la respuesta será 403 con `previewUrl`. Tampoco se pide otra URL al expirar durante la reproducción: lo resuelve el cliente.
+
 ## Migraciones
 
 La API aplica las migraciones con DbUp al arrancar, en este orden: Identity, Catalog, Streaming, Library, History y Billing. Cada módulo tiene su diario (`public.<módulo>_schemaversions`). Si una falla, la API no arranca.

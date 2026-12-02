@@ -67,6 +67,8 @@ public sealed class AccessTokenTests : IClassFixture<PostgresFixture>
             builder.UseEnvironment("Testing");
             builder.UseSetting("Database:MigrateOnStartup", "false");
             builder.UseSetting("Jwt:SigningKey", key);
+            builder.UseSetting("Streaming:CdnBaseUrl", "https://cdn.example.test");
+            builder.UseSetting("Streaming:SigningKey", "clave-de-streaming-solo-para-pruebas-0123456789");
         });
 
         Assert.Throws<OptionsValidationException>(() => host.CreateClient());

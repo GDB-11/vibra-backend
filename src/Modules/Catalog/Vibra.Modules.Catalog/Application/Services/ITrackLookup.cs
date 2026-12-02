@@ -1,0 +1,14 @@
+using BindSharp;
+using Vibra.Modules.Catalog.Application.Errors;
+
+namespace Vibra.Modules.Catalog.Application.Services;
+
+/// <summary>
+/// Resuelve el código público de una pista para otros módulos. El identificador interno solo
+/// circula dentro del backend y nunca sale por la API.
+/// </summary>
+public interface ITrackLookup
+{
+    /// <summary>Devuelve el identificador interno de una pista visible (estado <c>Ready</c>).</summary>
+    Task<Result<long, CatalogModuleError>> FindReadyTrackIdAsync(Guid trackCode, CancellationToken cancellationToken);
+}

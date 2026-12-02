@@ -24,6 +24,8 @@ public sealed class ProbeApiFactory : WebApplicationFactory<Program>
         // Estas pruebas no usan base de datos.
         builder.UseSetting("Database:MigrateOnStartup", "false");
         builder.UseSetting("Jwt:SigningKey", "clave-solo-para-pruebas-0123456789abcdef");
+        builder.UseSetting("Streaming:CdnBaseUrl", "https://cdn.example.test");
+        builder.UseSetting("Streaming:SigningKey", "clave-de-streaming-solo-para-pruebas-0123456789");
         builder.ConfigureLogging(logging => logging.AddProvider(Logs));
         builder.ConfigureTestServices(services =>
         {

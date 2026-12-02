@@ -16,4 +16,7 @@ internal interface ITrackRepository
         Guid albumCode, PageRequest page, CancellationToken cancellationToken);
 
     Task<Result<Track?, RepositoryError>> FindAsync(Guid trackCode, CancellationToken cancellationToken);
+
+    /// <summary>Identificador interno de una pista visible, o <c>null</c> si no existe o no está lista.</summary>
+    Task<Result<long?, RepositoryError>> FindReadyTrackIdAsync(Guid trackCode, CancellationToken cancellationToken);
 }
