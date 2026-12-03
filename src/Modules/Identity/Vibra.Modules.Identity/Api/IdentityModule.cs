@@ -55,6 +55,8 @@ public static class IdentityModule
         services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddSingleton<IAuthErrorMapper, AuthErrorMapper>();
+        services.AddScoped<IUserProfileService, UserProfileService>();
+        services.AddSingleton<IMeErrorMapper, MeErrorMapper>();
         services.AddSingleton<IRequestValidator<RegisterRequest>, RegisterRequestValidator>();
         services.AddSingleton<IRequestValidator<LoginRequest>, LoginRequestValidator>();
         services.AddSingleton<IRequestValidator<RefreshRequest>, RefreshRequestValidator>();

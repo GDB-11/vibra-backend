@@ -9,6 +9,7 @@ using Vibra.Modules.Identity.Application.Repositories;
 using Vibra.Modules.Identity.Application.Security;
 using Vibra.Modules.Identity.Domain;
 using Vibra.Shared.Domain;
+using static Vibra.Modules.Identity.Application.Errors.RepositoryErrorTranslation;
 
 namespace Vibra.Modules.Identity.Application.Services;
 
@@ -79,7 +80,7 @@ internal sealed class AuthService : IAuthService
         return TryIdentityAsync(() => _userManager.CreateAsync(user, request.Password), cancellationToken)
             .BindAsync(created => created.Succeeded
                 ? Result<User, IdentityModuleError>.Success(user)
-                : ToModuleError(created));
+                : ToRegistrationError(created));
     }
 
     private Task<Result<User, IdentityModuleError>> CheckCredentialsAsync(
@@ -163,12 +164,7 @@ internal sealed class AuthService : IAuthService
     private static Result<User, IdentityModuleError> InvalidCredentials() =>
         new IdentityModuleError.InvalidCredentials();
 
-    // Único punto que traduce los errores de los repositorios.
-    private static IdentityModuleError ToModuleError(RepositoryError error) =>
-        new IdentityModuleError.DataAccess(
-            error.Cause ?? new InvalidOperationException($"Error inesperado: {error.GetType().Name}."));
-
-    private static IdentityModuleError ToModuleError(IdentityResult result)
+    private static IdentityModuleError ToRegistrationError(IdentityResult result)
     {
         var codes = result.Errors.Select(error => error.Code).ToList();
 

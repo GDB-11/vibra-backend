@@ -18,5 +18,7 @@ internal sealed class AuthErrorMapper : IAuthErrorMapper
             IdentityModuleError.InvalidRefreshToken => Problems.Create(
                 StatusCodes.Status401Unauthorized, "invalid-refresh-token", "Sesión no válida", error.Message),
             IdentityModuleError.DataAccess => Problems.Unexpected(),
+            // Este controlador no lo produce.
+            IdentityModuleError.UserNotFound => Problems.Unexpected(),
         };
 }
