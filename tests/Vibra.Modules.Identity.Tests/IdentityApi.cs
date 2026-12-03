@@ -38,7 +38,7 @@ public sealed class IdentityApi : IAsyncDisposable
 
     private readonly WebApplicationFactory<Program> _host;
 
-    private IdentityApi(string connectionString, bool migrate)
+    private IdentityApi(string connectionString, bool migrate, IReadOnlyDictionary<string, string> settings)
     {
         ConnectionString = connectionString;
         _host = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -49,8 +49,15 @@ public sealed class IdentityApi : IAsyncDisposable
             builder.UseSetting("Jwt:SigningKey", SigningKey);
             builder.UseSetting("Streaming:CdnBaseUrl", "https://cdn.example.test");
             builder.UseSetting("Streaming:SigningKey", "clave-de-streaming-solo-para-pruebas-0123456789");
+            // TestServer no tiene IP: todas las pruebas compartirían un mismo límite.
+            builder.UseSetting("RateLimiting:Auth:PermitLimit", "10000");
+
+            foreach (var (key, value) in settings)
+                builder.UseSetting(key, value);
+
             builder.ConfigureTestServices(services =>
             {
+                services.AddSingleton<IStartupFilter, RemoteAddressFilter>();
                 services.AddSingleton<TimeProvider>(Clock);
                 services.AddControllers().AddApplicationPart(typeof(WhoAmIController).Assembly);
             });
@@ -64,8 +71,9 @@ public sealed class IdentityApi : IAsyncDisposable
 
     public string ConnectionString { get; }
 
-    public static async Task<IdentityApi> StartAsync(PostgresFixture postgres, bool migrate = true) =>
-        new(await postgres.CreateDatabaseAsync(), migrate);
+    public static async Task<IdentityApi> StartAsync(
+        PostgresFixture postgres, bool migrate = true, IReadOnlyDictionary<string, string>? settings = null) =>
+        new(await postgres.CreateDatabaseAsync(), migrate, settings ?? new Dictionary<string, string>());
 
     public static string NewEmail() => $"persona-{Guid.NewGuid():N}@example.com";
 

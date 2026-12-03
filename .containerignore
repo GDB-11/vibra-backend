@@ -1,0 +1,11 @@
+# Solo entra lo que la imagen compila: nada de secretos ni salidas locales.
+*
+!global.json
+!Directory.Build.props
+!Directory.Packages.props
+!src/
+**/bin/
+**/obj/
+**/*.user
+**/.env
+**/appsettings.Development.json

@@ -1,0 +1,6 @@
+[Unit]
+Description=Copia de seguridad de VibraDB
+
+[Service]
+Type=oneshot
+ExecStart=%h/vibra/backup.sh

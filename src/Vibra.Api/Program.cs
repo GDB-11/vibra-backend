@@ -30,6 +30,8 @@ builder.Services.AddSingleton(services => NpgsqlDataSource.Create(
     }.ConnectionString));
 
 builder.Services.AddVibraControllers();
+builder.Services.AddVibraForwardedHeaders();
+builder.Services.AddVibraRateLimiting();
 
 // La versión 3.1 es la que admite el generador de Swift (decisión 005).
 builder.Services.AddOpenApi(options =>
@@ -63,6 +65,9 @@ if (!generatingOpenApi && app.Configuration.GetValue<bool>("Database:MigrateOnSt
 }
 
 app.UseVibraErrorHandling();
+// Antes de todo lo que lee la IP del cliente.
+app.UseForwardedHeaders();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
