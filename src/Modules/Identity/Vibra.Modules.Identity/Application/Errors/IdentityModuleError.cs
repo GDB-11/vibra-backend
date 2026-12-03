@@ -36,6 +36,9 @@ public closed record IdentityModuleError : IModuleError
     /// <summary>Token de renovación desconocido, caducado, revocado o reutilizado.</summary>
     public sealed record InvalidRefreshToken() : IdentityModuleError("La sesión no es válida. Inicia sesión de nuevo.");
 
+    /// <summary>La cuenta de la sesión ya no existe.</summary>
+    public sealed record UserNotFound() : IdentityModuleError("La cuenta ya no existe.");
+
     /// <summary>Fallo de acceso a datos. La excepción solo se registra.</summary>
     public sealed record DataAccess(Exception Exception)
         : IdentityModuleError("No se pudo completar la operación.", Exception);

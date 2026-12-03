@@ -77,6 +77,9 @@ Los secretos nunca se versionan; `appsettings*.json` no contiene credenciales.
 | `POST /v1/auth/register` | 201 con tokens | 400, 409 (correo ya registrado) |
 | `POST /v1/auth/login` | 200 con tokens | 400, 401 |
 | `POST /v1/auth/refresh` | 200 con tokens nuevos | 400, 401 |
+| `GET /v1/me` | 200 con la cuenta | 401, 500 |
+
+`GET /v1/me` (`getCurrentUser`) requiere sesión y devuelve `{ "id", "email", "displayName" }`; `id` es `UserCode`. Responde 401 sin token, con un token no válido o caducado, o si la cuenta ya no existe. La respuesta no se guarda en caché.
 
 Un 400 agrupa en `errors` todos los mensajes por campo (`body` si falla el cuerpo entero). Las reglas de fortaleza de la contraseña las aplica Identity y solo aparecen cuando el resto de los campos es válido.
 
