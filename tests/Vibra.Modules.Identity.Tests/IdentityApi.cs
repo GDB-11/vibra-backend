@@ -47,6 +47,8 @@ public sealed class IdentityApi : IAsyncDisposable
             builder.UseSetting("ConnectionStrings:Postgres", connectionString);
             builder.UseSetting("Database:MigrateOnStartup", migrate ? "true" : "false");
             builder.UseSetting("Jwt:SigningKey", SigningKey);
+            builder.UseSetting("Streaming:CdnBaseUrl", "https://cdn.example.test");
+            builder.UseSetting("Streaming:SigningKey", "clave-de-streaming-solo-para-pruebas-0123456789");
             builder.ConfigureTestServices(services =>
             {
                 services.AddSingleton<TimeProvider>(Clock);

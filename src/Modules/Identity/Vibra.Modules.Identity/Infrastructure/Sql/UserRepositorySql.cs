@@ -23,6 +23,8 @@ internal static class UserRepositorySql
 
     public const string FindById = Select + """WHERE "UserId" = @UserId""";
 
+    public const string FindByCode = Select + """WHERE "UserCode" = @UserCode""";
+
     public const string FindByNormalizedEmail = Select + """WHERE "NormalizedEmail" = @NormalizedEmail""";
 
     public const string Update =

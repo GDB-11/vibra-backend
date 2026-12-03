@@ -34,6 +34,9 @@ internal sealed class UserRepository : BaseDatabaseService, IUserRepository
     public Task<Result<User?, RepositoryError>> FindByIdAsync(long userId, CancellationToken cancellationToken) =>
         FindAsync(UserRepositorySql.FindById, new { UserId = userId }, cancellationToken);
 
+    public Task<Result<User?, RepositoryError>> FindByCodeAsync(Guid userCode, CancellationToken cancellationToken) =>
+        FindAsync(UserRepositorySql.FindByCode, new { UserCode = userCode }, cancellationToken);
+
     public Task<Result<User?, RepositoryError>> FindByNormalizedEmailAsync(
         string normalizedEmail, CancellationToken cancellationToken) =>
         FindAsync(

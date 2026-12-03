@@ -46,7 +46,7 @@ builder.Services
     .AddIdentityModule(validateOnStart: !generatingOpenApi)
     .AddCatalogModule()
     .AddLibraryModule()
-    .AddStreamingModule()
+    .AddStreamingModule(validateOnStart: !generatingOpenApi)
     .AddHistoryModule()
     .AddBillingModule();
 

@@ -4,9 +4,9 @@ namespace Vibra.Modules.Identity.Application.Errors;
 
 /// <summary>
 /// Errores del módulo Identity. No se llama <c>IdentityError</c> para no chocar con el tipo
-/// de ASP.NET Core Identity.
+/// de ASP.NET Core Identity. La jerarquía es cerrada: un caso nuevo sin tratar en el mapeador no compila.
 /// </summary>
-public abstract record IdentityModuleError : IModuleError
+public closed record IdentityModuleError : IModuleError
 {
     private IdentityModuleError(string message, Exception? cause = null)
     {
@@ -35,6 +35,9 @@ public abstract record IdentityModuleError : IModuleError
 
     /// <summary>Token de renovación desconocido, caducado, revocado o reutilizado.</summary>
     public sealed record InvalidRefreshToken() : IdentityModuleError("La sesión no es válida. Inicia sesión de nuevo.");
+
+    /// <summary>La cuenta de la sesión ya no existe.</summary>
+    public sealed record UserNotFound() : IdentityModuleError("La cuenta ya no existe.");
 
     /// <summary>Fallo de acceso a datos. La excepción solo se registra.</summary>
     public sealed record DataAccess(Exception Exception)

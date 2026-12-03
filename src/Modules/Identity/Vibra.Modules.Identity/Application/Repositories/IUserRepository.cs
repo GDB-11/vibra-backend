@@ -11,6 +11,8 @@ internal interface IUserRepository
 
     Task<Result<User?, RepositoryError>> FindByIdAsync(long userId, CancellationToken cancellationToken);
 
+    Task<Result<User?, RepositoryError>> FindByCodeAsync(Guid userCode, CancellationToken cancellationToken);
+
     Task<Result<User?, RepositoryError>> FindByNormalizedEmailAsync(
         string normalizedEmail, CancellationToken cancellationToken);
 

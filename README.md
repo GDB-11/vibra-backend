@@ -16,7 +16,7 @@ API ASP.NET Core 11 de Vibra.
 | `src/Vibra.Worker` | Ingesta y transcodificación (todavía sin trabajos) |
 | `src/Modules/<Módulo>/` | Un proyecto por módulo, con las carpetas `Domain`, `Application`, `Infrastructure` y `Api` |
 | `src/Shared/` | Contrato de errores, `FunctionalController` y `BaseDatabaseService` |
-| `tests/` | Pruebas de arquitectura, de la base compartida y de las migraciones |
+| `tests/` | Pruebas de arquitectura, de la base compartida, de las migraciones y de los módulos Identity y Catalog |
 
 ## Compilar y probar
 
@@ -77,6 +77,9 @@ Los secretos nunca se versionan; `appsettings*.json` no contiene credenciales.
 | `POST /v1/auth/register` | 201 con tokens | 400, 409 (correo ya registrado) |
 | `POST /v1/auth/login` | 200 con tokens | 400, 401 |
 | `POST /v1/auth/refresh` | 200 con tokens nuevos | 400, 401 |
+| `GET /v1/me` | 200 con la cuenta | 401, 500 |
+
+`GET /v1/me` (`getCurrentUser`) requiere sesión y devuelve `{ "id", "email", "displayName" }`; `id` es `UserCode`. Responde 401 sin token, con un token no válido o caducado, o si la cuenta ya no existe. La respuesta no se guarda en caché.
 
 Un 400 agrupa en `errors` todos los mensajes por campo (`body` si falla el cuerpo entero). Las reglas de fortaleza de la contraseña las aplica Identity y solo aparecen cuando el resto de los campos es válido.
 
@@ -99,6 +102,53 @@ Un 400 agrupa en `errors` todos los mensajes por campo (`body` si falla el cuerp
 - Cada token de renovación sirve una vez y dura 30 días. Reutilizar uno revoca todos los de ese inicio de sesión. Solo se guarda su hash. El cliente no debe renovar en paralelo: si se pierde la respuesta, hay que iniciar sesión otra vez.
 - Contraseña y bloqueo con los valores predeterminados de Identity: 6 caracteres como mínimo (con mayúscula, minúscula, número y símbolo; máximo 128) y bloqueo de 5 minutos tras 5 fallos.
 - **Limitación:** no hay límite de solicitudes por cliente. Añádelo antes de exponer la API.
+
+## Catálogo
+
+Todas las lecturas requieren sesión. Solo muestran las pistas `Ready`; un álbum necesita al menos una, y un artista, un álbum visible o un crédito en una pista `Ready`. Lo oculto responde 404.
+
+| Endpoint | `operationId` | Orden |
+|---|---|---|
+| `GET /v1/artists` | `listArtists` | Nombre |
+| `GET /v1/artists/{id}` | `getArtist` | |
+| `GET /v1/artists/{id}/albums` | `listArtistAlbums` (artista principal) | Fecha de salida |
+| `GET /v1/albums` | `listAlbums` | Título |
+| `GET /v1/albums/{id}` | `getAlbum` | |
+| `GET /v1/albums/{id}/tracks` | `listAlbumTracks` | Disco y número |
+| `GET /v1/tracks` | `listTracks` | Título |
+| `GET /v1/tracks/{id}` | `getTrack` | |
+
+- **Paginación:** `limit` (1 a 50; 20 por defecto) y `cursor`. La respuesta es `{ "items": [...], "nextCursor": "..." }`; `nextCursor` es `null` en la última página. El cursor es opaco y solo sirve para la lista que lo devolvió.
+- **Consulta estricta:** un valor no válido o un parámetro desconocido o repetido responde 400. Las rutas de detalle no admiten parámetros.
+- **ETag:** cada respuesta 200 lleva uno. Con `If-None-Match` coincidente, la API responde 304. Ahorra transferencia, no consultas a la base.
+- **Precios:** `priceCents`, `currency` y `storeProductId` (puede ser `null`).
+
+### Portadas
+
+`cover` es una lista de `{ width, url }` con la forma `{Images:BaseUrl}/covers/{CoverKey}/{width}.jpg`. Es `null` si el álbum no tiene portada o no está configurado `Images:BaseUrl`.
+
+| Opción | Valor |
+|---|---|
+| `Images:BaseUrl` | URL https pública de la CDN de `vibra-images`. Sin valor por defecto |
+| `Images:CoverWidths` | `300`, `600` y `800` por defecto |
+
+**Limitación:** los anchos no se guardan por álbum, así que todas las portadas deben existir en los anchos configurados. La ingesta (Sprint 3) tendrá que resolver otros tamaños de origen.
+
+## Reproducción
+
+`GET /v1/tracks/{id}/stream` (`getTrackStream`) devuelve `{ "url", "expiresAt" }`: una URL firmada de corta duración al archivo completo de la pista. Los bytes de audio nunca pasan por la API: el cliente los pide a la CDN.
+
+- **Respuestas:** 200, 400 (cualquier parámetro de consulta), 401, 404 (`track-not-found` si la pista no existe o no está lista; `audio-not-available` si no tiene archivo completo) y 500.
+- **Formato de la URL:** `{Streaming:CdnBaseUrl}/tracks/{FileKey}.flac?exp={segundos Unix}&sig={firma}`. La firma es base64url (sin relleno) de `HMAC-SHA256(Streaming:SigningKey, "tracks/{FileKey}.flac\n{exp}")`. El Worker de la CDN debe recalcularla con la misma clave y rechazar con 403 las URL sin firma, alteradas o expiradas.
+- **Registros:** nunca se registra una URL firmada completa.
+
+| Opción | Valor |
+|---|---|
+| `Streaming:CdnBaseUrl` | URL https de la CDN, sin consulta. Obligatoria: la API no arranca sin ella |
+| `Streaming:SigningKey` | Secreto de al menos 32 caracteres. Obligatorio. Usa `dotnet user-secrets set "Streaming:SigningKey" "$(openssl rand -base64 48)" --project src/Vibra.Api` o `Streaming__SigningKey` en despliegue |
+| `Streaming:UrlLifetime` | Vigencia de la URL, entre 1 minuto y 1 hora. 15 minutos por defecto; debe superar la duración de la pista |
+
+**Limitaciones conocidas:** hasta el Sprint 2 (Billing) cualquier usuario autenticado obtiene la pista completa. Después, `IEntitlementService.CanPlay` decidirá y, sin derecho, la respuesta será 403 con `previewUrl`. Tampoco se pide otra URL al expirar durante la reproducción: lo resuelve el cliente.
 
 ## Migraciones
 
