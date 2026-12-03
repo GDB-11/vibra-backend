@@ -1,0 +1,48 @@
+# Producción en el VPS: API y PostgreSQL con Podman sin root (ver README.md).
+# Nunca ejecutes "down -v": borra la base de datos.
+name: vibra
+
+services:
+  postgres:
+    image: docker.io/library/postgres:18.7
+    container_name: vibra-postgres
+    # Todo el tiempo se maneja en UTC (decisión 017).
+    command: ["postgres", "-c", "timezone=UTC", "-c", "log_timezone=UTC"]
+    environment:
+      POSTGRES_USER: vibra
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: VibraDB
+    # Sin puertos publicados: solo la API llega a la base.
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vibra -d VibraDB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 256m
+    restart: always
+
+  api:
+    image: ghcr.io/gdb-11/vibra-backend:${VIBRA_TAG:?define VIBRA_TAG en .env}
+    container_name: vibra-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=VibraDB;Username=vibra;Password=${POSTGRES_PASSWORD}"
+      Database__MigrateOnStartup: "true"
+      Jwt__SigningKey: ${Jwt__SigningKey:?define Jwt__SigningKey en .env}
+      Streaming__SigningKey: ${Streaming__SigningKey:?define Streaming__SigningKey en .env}
+      Streaming__CdnBaseUrl: ${Streaming__CdnBaseUrl:?define Streaming__CdnBaseUrl en .env}
+      Images__BaseUrl: ${Images__BaseUrl:?define Images__BaseUrl en .env}
+      AllowedHosts: vibra-api.rxlink.xyz
+      # El puerto 5080 solo lo alcanzan el propio servidor y los pods de k3s (ufw).
+      Proxy__TrustedNetworks__0: 10.0.0.0/8
+    ports:
+      - "5080:8080"
+    mem_limit: 384m
+    restart: always
+
+volumes:
+  postgres-data:

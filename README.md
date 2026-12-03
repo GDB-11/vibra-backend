@@ -101,7 +101,8 @@ Un 400 agrupa en `errors` todos los mensajes por campo (`body` si falla el cuerp
 - El JWT dura 15 minutos y su `sub` es `UserCode`. Se protege un endpoint con `[Authorize]`.
 - Cada token de renovación sirve una vez y dura 30 días. Reutilizar uno revoca todos los de ese inicio de sesión. Solo se guarda su hash. El cliente no debe renovar en paralelo: si se pierde la respuesta, hay que iniciar sesión otra vez.
 - Contraseña y bloqueo con los valores predeterminados de Identity: 6 caracteres como mínimo (con mayúscula, minúscula, número y símbolo; máximo 128) y bloqueo de 5 minutos tras 5 fallos.
-- **Limitación:** no hay límite de solicitudes por cliente. Añádelo antes de exponer la API.
+- **Límite de solicitudes:** los endpoints de `/v1/auth` admiten 20 por minuto e IP (`RateLimiting:Auth:PermitLimit` y `WindowSeconds`); al superarlo responden 429 con `Retry-After`. Los contadores viven en memoria: valen para una sola instancia.
+- **Detrás de un proxy:** indica sus redes en `Proxy:TrustedNetworks` (lista CIDR) para leer `X-Forwarded-For` y `X-Forwarded-Proto`. Sin ellas se ignoran las cabeceras.
 
 ## Catálogo
 
@@ -149,6 +150,10 @@ Todas las lecturas requieren sesión. Solo muestran las pistas `Ready`; un álbu
 | `Streaming:UrlLifetime` | Vigencia de la URL, entre 1 minuto y 1 hora. 15 minutos por defecto; debe superar la duración de la pista |
 
 **Limitaciones conocidas:** hasta el Sprint 2 (Billing) cualquier usuario autenticado obtiene la pista completa. Después, `IEntitlementService.CanPlay` decidirá y, sin derecho, la respuesta será 403 con `previewUrl`. Tampoco se pide otra URL al expirar durante la reproducción: lo resuelve el cliente.
+
+## Despliegue
+
+Guía del VPS en [`deploy/README.md`](deploy/README.md). La imagen se construye con `Containerfile`.
 
 ## Migraciones
 

@@ -38,6 +38,14 @@ public static class Problems
             "Error interno",
             "No se pudo completar la solicitud. Inténtalo de nuevo más tarde.");
 
+    /// <summary>Error 429 para clientes que superan el límite de solicitudes.</summary>
+    public static ProblemDetails TooManyRequests() =>
+        Create(
+            StatusCodes.Status429TooManyRequests,
+            "too-many-requests",
+            "Demasiadas solicitudes",
+            "Has superado el límite de solicitudes. Espera un momento y vuelve a intentarlo.");
+
     /// <summary>Error 401 para solicitudes sin una identidad válida.</summary>
     public static ProblemDetails Unauthorized() =>
         Create(

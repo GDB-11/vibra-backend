@@ -1,0 +1,26 @@
+# Cierra el registro de cuentas nuevas (responde 403). Para reabrirlo: kubectl delete -f close-registration.yaml
+# Las rutas de ASP.NET Core no distinguen mayúsculas, por eso la expresión tampoco.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: deny-all
+  namespace: vibra
+spec:
+  ipAllowList:
+    sourceRange: ["127.0.0.1/32"]
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: close-registration
+  namespace: vibra
+spec:
+  entryPoints: [websecure]
+  routes:
+    - kind: Rule
+      match: Host(`vibra-api.rxlink.xyz`) && PathRegexp(`(?i)^/v1/auth/register`)
+      priority: 1000
+      middlewares: [{ name: deny-all }]
+      services: [{ name: vibra-api, port: 5080 }]
+  tls:
+    certResolver: le
