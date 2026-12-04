@@ -7,6 +7,18 @@ La API queda en <https://vibra-api.rxlink.xyz>. Esta guía cubre la instalación
 - **`[deploy]`** se ejecuta en el servidor como el administrador `deploy` (tiene `sudo` sin contraseña).
 - **`[vibra]`** se ejecuta en el servidor como `vibra`, el usuario sin privilegios que corre la aplicación. No tiene contraseña ni `sudo`.
 
+### Clave SSH
+
+SSH solo prueba por sí mismo las claves con nombre estándar (`~/.ssh/id_ed25519`, por ejemplo). Si la del servidor tiene otro nombre (como `~/.ssh/hetzner_sprintmodus`), `ssh` y `scp` responden `Permission denied (publickey)`. Pásala con `-i ~/.ssh/<clave>` o, mejor, declárala una vez en `~/.ssh/config` `[PC]`:
+
+```
+Host <ip>
+    IdentityFile ~/.ssh/<clave>
+    IdentitiesOnly yes
+```
+
+Después ejecuta `chmod 600 ~/.ssh/config`. Los comandos de esta guía suponen que lo has hecho. `IdentitiesOnly` evita que SSH ofrezca otras claves y sume intentos fallidos.
+
 Entra siempre por SSH con el usuario que toque (`ssh vibra@<ip>`), no con `su`: los servicios de usuario necesitan una sesión real. El acceso de `root` por SSH está desactivado. Varios intentos fallidos seguidos pueden hacer que `fail2ban` bloquee tu IP.
 
 ## Cómo encaja todo
@@ -26,7 +38,7 @@ cliente ──443──▶ Traefik (k3s, TLS) ──▶ nodo:5080 ──▶ vibr
 
 No se despliegan Valkey ni `Vibra.Worker`: todavía no se usan.
 
-**No hay copias de seguridad**, por decisión. Si se pierde el disco o el volumen `postgres-data`, se pierden las cuentas y los datos. El catálogo de demostración se puede recrear con la semilla. `backup.sh` y `systemd/` quedan en la carpeta, pero esta guía no los instala.
+**Es un entorno de desarrollo y no hay copias de seguridad**, por decisión: romperlo es aceptable. Si se pierde el disco o el volumen `postgres-data`, se pierden las cuentas y los datos. El catálogo y los planes se recrean con las [semillas](#semillas). `backup.sh` y `systemd/` quedan en la carpeta, pero no se instalan.
 
 ---
 
@@ -108,11 +120,11 @@ Solo los pods de k3s (`10.42.0.0/16`), es decir, Traefik, pueden llegar a la API
 
 ### 4. Archivos y secretos
 
-`[PC]` Copia la configuración y la semilla:
+`[PC]` Copia la configuración y las semillas:
 
 ```bash
 ssh vibra@<ip> 'mkdir -p vibra'
-scp -r deploy/. ../vibra-db/seeds/0001_the_new_abnormal.sql vibra@<ip>:vibra/
+scp -r deploy/. ../vibra-db/seeds/*.sql vibra@<ip>:vibra/
 ```
 
 `[vibra]` Crea el `.env`, legible solo por ese usuario:
@@ -158,10 +170,13 @@ curl -i -H 'Host: vibra-api.rxlink.xyz' http://localhost:5080/v1/me     # 401
 
 Un `401` es correcto: la API responde y exige sesión. La cabecera `Host` hace falta porque la API solo acepta su nombre público (`AllowedHosts`).
 
-Carga el álbum de demostración, **una sola vez**:
+Carga las [semillas](#semillas), en orden y **una sola vez** cada una:
 
 ```bash
-podman exec -i vibra-postgres psql -U vibra -d VibraDB -v ON_ERROR_STOP=1 < 0001_the_new_abnormal.sql
+cd ~/vibra
+for f in 0001_the_new_abnormal.sql 0002_plans.sql; do
+  podman exec -i vibra-postgres psql -U vibra -d VibraDB -v ON_ERROR_STOP=1 < "$f" || break
+done
 ```
 
 Activa el arranque automático tras un reinicio y comprueba la política y los límites de memoria:
@@ -315,19 +330,20 @@ Cada script se ejecuta en su propia transacción. Si falla el tercero de tres, l
 
 ### Desplegar
 
-1. Espera a que Actions esté en verde y copia la etiqueta.
+1. Espera a que Actions esté en verde y copia la etiqueta. Si hay una [semilla](#semillas) nueva, cópiala `[PC]`: `scp ../vibra-db/seeds/<archivo>.sql vibra@<ip>:vibra/`
 2. Si cambió `compose.yaml`, cópialo `[PC]`: `scp deploy/compose.yaml vibra@<ip>:vibra/`
 3. Si cambió `k8s/`, aplícalo como en los pasos 6.2 u 8.
 4. `[vibra]` Añade al `.env` las variables nuevas, apunta la etiqueta actual y cambia a la nueva:
 
    ```bash
    cd ~/vibra
+   df -h / && podman images                                 # espacio libre e imágenes guardadas
    grep '^VIBRA_TAG=' .env                                  # apúntala: es tu vuelta atrás
    sed -i 's/^VIBRA_TAG=.*/VIBRA_TAG=sha-<7>/' .env
    podman-compose pull && podman-compose down && podman-compose up -d
    ```
 
-   Primero descarga, para que el corte sea corto y no pare nada si la etiqueta no existe. `down` (sin `-v`) quita los contenedores y conserva los datos.
+   Primero descarga, para que el corte sea corto y no pare nada si la etiqueta no existe. Si la descarga falla (etiqueta sin publicar o disco lleno), vuelve a poner la anterior en el `.env`. `down` (sin `-v`) quita los contenedores y conserva los datos.
 
 5. `[vibra]` Comprueba:
 
@@ -338,7 +354,34 @@ Cada script se ejecuta en su propia transacción. Si falla el tercero de tres, l
    curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: vibra-api.rxlink.xyz' http://localhost:5080/v1/me   # 401
    ```
 
-6. `[PC]` Inicia sesión y reproduce una pista.
+6. `[vibra]` Si copiaste una semilla nueva, cárgala ahora, con la API ya arrancada y las migraciones aplicadas (ver [Semillas](#semillas)).
+
+7. `[PC]` Inicia sesión, reproduce una pista y prueba lo nuevo de la versión. Sin token, un endpoint protegido que existe responde `401` (por ejemplo, `curl -i https://vibra-api.rxlink.xyz/v1/plans`).
+
+### Semillas
+
+Están en `vibra-db/seeds/`. No son migraciones: ni la imagen las incluye ni la API las aplica. Cada una se carga a mano, **una sola vez**, después de que la API haya aplicado las migraciones.
+
+| Archivo | Contenido | Para saber si ya está cargada |
+|---|---|---|
+| `0001_the_new_abnormal.sql` | Álbum de demostración (sus audios deben estar en R2; ver la cabecera del archivo) | `catalog."Album"` tiene filas |
+| `0002_plans.sql` | Planes mensual y anual; sin ella, `/v1/plans` responde una lista vacía | `billing."Plan"` tiene filas |
+
+`[vibra]` Comprueba antes de cargar:
+
+```bash
+podman exec vibra-postgres psql -U vibra -d VibraDB \
+  -c 'select (select count(*) from catalog."Album") as albumes, (select count(*) from billing."Plan") as planes'
+```
+
+Carga solo las que falten:
+
+```bash
+cd ~/vibra
+podman exec -i vibra-postgres psql -U vibra -d VibraDB -v ON_ERROR_STOP=1 < <archivo>.sql
+```
+
+Cada semilla va en una transacción: si falla, no deja datos a medias.
 
 ### Volver atrás
 
@@ -371,6 +414,11 @@ El dominio `rxlink.xyz` caduca en junio de 2027. Cambiarlo implica el DNS, `Allo
 
 | Síntoma | Causa probable |
 |---|---|
+| `Permission denied (publickey)` | SSH no está usando la [clave del servidor](#clave-ssh). No insistas: añade `-v` para ver qué claves ofrece |
+| `podman-compose pull` no encuentra la imagen | Actions no ha terminado o ha fallado, o la etiqueta está mal escrita |
+| Una semilla falla por clave duplicada | Ya estaba cargada; no hay que hacer nada |
+| `No such file or directory` al cargar una semilla | No se copió al servidor o no estás en `~/vibra` |
+| `/v1/plans` devuelve `items` vacío | Falta cargar `0002_plans.sql` |
 | `sudo` pide contraseña | Estás como `vibra` o en tu equipo. Entra como `deploy` |
 | `400` en el `curl` local a `/v1/me` | Falta la cabecera `Host` |
 | `502` o `504` | La API está parada, o falta la regla de `ufw` del puerto 5080 |
