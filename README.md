@@ -151,6 +151,14 @@ Todas las lecturas requieren sesión. Solo muestran las pistas `Ready`; un álbu
 
 **Limitaciones conocidas:** hasta el Sprint 2 (Billing) cualquier usuario autenticado obtiene la pista completa. Después, `IEntitlementService.CanPlay` decidirá y, sin derecho, la respuesta será 403 con `previewUrl`. Tampoco se pide otra URL al expirar durante la reproducción: lo resuelve el cliente.
 
+## Planes
+
+`GET /v1/plans` (`listPlans`) requiere sesión y devuelve `{ "items": [{ "id", "interval", "priceCents", "currency", "storeProductId" }] }`, del más barato al más caro. `interval` es `Monthly` o `Annual`.
+
+- Los planes y sus precios salen de `billing."Plan"`. En desarrollo se cargan con `seeds/0002_plans.sql` de `vibra-db`; sin filas, `items` va vacío.
+- La lista no se pagina (solo hay un plan por intervalo) y no admite parámetros de consulta.
+- **Respuestas:** 200, 400 (cualquier parámetro de consulta), 401 y 500.
+
 ## Despliegue
 
 Guía del VPS en [`deploy/README.md`](deploy/README.md). La imagen se construye con `Containerfile`.
