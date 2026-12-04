@@ -1,66 +1,136 @@
-# Despliegue en el VPS de Hetzner
+# Guía de despliegue en el VPS
 
-La API queda en <https://vibra-api.rxlink.xyz>. El servidor se comparte con Sprintmodus, que corre en k3s: su Traefik ocupa los puertos 80 y 443. Vibra corre aparte, con Podman sin root.
+La API queda en <https://vibra-api.rxlink.xyz>. Esta guía cubre la instalación desde cero (pasos 0 a 8), la publicación de versiones nuevas, la operación diaria y los problemas habituales.
+
+- `<ip>` es la IP pública del servidor.
+- **`[PC]`** se ejecuta en tu equipo, en la raíz de `vibra-backend`.
+- **`[deploy]`** se ejecuta en el servidor como el administrador `deploy` (tiene `sudo` sin contraseña).
+- **`[vibra]`** se ejecuta en el servidor como `vibra`, el usuario sin privilegios que corre la aplicación. No tiene contraseña ni `sudo`.
+
+Entra siempre por SSH con el usuario que toque (`ssh vibra@<ip>`), no con `su`: los servicios de usuario necesitan una sesión real. El acceso de `root` por SSH está desactivado. Varios intentos fallidos seguidos pueden hacer que `fail2ban` bloquee tu IP.
+
+## Cómo encaja todo
 
 ```
-cliente ──443──▶ Traefik (k3s) ──▶ nodo:5080 ──▶ vibra-api (Podman) ──▶ vibra-postgres (Podman)
+cliente ──443──▶ Traefik (k3s, TLS) ──▶ nodo:5080 ──▶ vibra-api (Podman) ──▶ vibra-postgres (Podman)
+   └────────────────── audio y portadas ──▶ Worker de Cloudflare ──▶ R2
 ```
 
-El audio y las portadas los sirve el Worker de Cloudflare. No se despliegan Valkey ni `Vibra.Worker`: todavía no se usan.
+| Pieza | Qué hace | Por qué así |
+|---|---|---|
+| Traefik de k3s | Recibe los puertos 80 y 443, pone el certificado y reenvía | El servidor se comparte con Sprintmodus y su Traefik ya ocupa esos puertos |
+| `vibra-api` | La API, en un contenedor de Podman sin root | Si la comprometen, el atacante queda en un usuario sin privilegios |
+| `vibra-postgres` | La base de datos, sin puertos publicados | Solo la API puede hablar con ella |
+| Worker y R2 | Sirven audio y portadas con URL firmadas | Los bytes de audio nunca pasan por la API |
+| GitHub Actions y GHCR | Prueban, construyen y guardan la imagen | El servidor no compila nada: tiene poca memoria |
 
-## 0. Comprobar el servidor (solo lectura)
+No se despliegan Valkey ni `Vibra.Worker`: todavía no se usan.
+
+**No hay copias de seguridad**, por decisión. Si se pierde el disco o el volumen `postgres-data`, se pierden las cuentas y los datos. El catálogo de demostración se puede recrear con la semilla. `backup.sh` y `systemd/` quedan en la carpeta, pero esta guía no los instala.
+
+---
+
+## Instalación desde cero
+
+### 0. Comprobar el servidor
+
+`[deploy]` Solo lee; no cambia nada.
 
 ```bash
-head -3 /etc/os-release; uname -m; free -m; df -h /; swapon --show
+head -3 /etc/os-release; uname -m; free -m; df -h /; /usr/sbin/swapon --show
 sudo ss -ltnp | grep -E ':(80|443|5080)\b'; sudo ufw status verbose
-sudo kubectl get nodes -o wide; sudo kubectl top node
+sudo kubectl get nodes -o wide
 sudo kubectl -n kube-system get svc traefik -o jsonpath='{.spec.externalTrafficPolicy}{"\n"}'
 ```
 
-Se necesita Debian 13 x86_64, el puerto 5080 libre y al menos 900 MB en `available`. Si no hay memoria, amplía el servidor antes.
+| Comprobación | Qué se espera |
+|---|---|
+| Sistema | Debian 13, `x86_64` (la imagen se construye para esa arquitectura) |
+| Memoria | Unos 500 MB en `available` y swap activa. En reposo, Vibra usa unos 100 MB; sus límites suman 640 MB |
+| Puerto 5080 | Libre |
+| `ufw` | Activo, con entrada denegada salvo 22, 80 y 443 |
+| `INTERNAL-IP` del nodo | Apúntala: es `<ip-del-nodo>` en el paso 6 |
+| `externalTrafficPolicy` | Si es `Cluster`, haz el paso 6.1 |
 
-## 1. Imagen
+Con 4 GB compartidos el margen es pequeño. Si el servidor empieza a usar mucha swap, la solución es ampliarlo.
 
-GitHub Actions publica `ghcr.io/gdb-11/vibra-backend:sha-<7>` al integrar en `main`. El paquete es privado: crea un token clásico solo con `read:packages`.
+### 1. Publicar la imagen
 
-## 2. DNS (Hostinger)
+Al integrar en `main`, el flujo `.github/workflows/publish.yml` ejecuta las pruebas y, solo si pasan, publica `ghcr.io/gdb-11/vibra-backend:sha-<7>`, donde `<7>` son los primeros siete caracteres del commit.
 
-Registro `A`, nombre `vibra-api`, valor la IP pública del servidor, TTL 300. Sin `AAAA`. No toques los demás registros. Antes del paso 4 debe resolver:
+Comprueba en la pestaña **Actions** de GitHub que la ejecución está en verde y copia la etiqueta del resumen. Una etiqueta por commit permite saber qué código corre y volver a una versión anterior.
+
+El paquete se puede descargar sin credenciales. Si lo haces privado, `[vibra]` necesitará un token clásico solo con `read:packages`:
 
 ```bash
-curl -s 'https://dns.google/resolve?name=vibra-api.rxlink.xyz&type=A'
+podman login ghcr.io -u <usuario-de-github> --authfile ~/.config/containers/auth.json
 ```
 
-## 3. Servidor y primer arranque
+### 2. DNS
 
-Como administrador:
+En Hostinger (hPanel → `rxlink.xyz` → DNS) crea un registro `A`: nombre `vibra-api`, valor `<ip>`, TTL 300. No añadas `AAAA` ni toques los demás registros.
+
+```bash
+curl -s 'https://dns.google/resolve?name=vibra-api.rxlink.xyz&type=A'    # [PC]
+```
+
+Debe devolver `<ip>` **antes del paso 6**: Let's Encrypt comprueba el dominio por HTTP y limita los intentos fallidos.
+
+### 3. Preparar el servidor
+
+`[deploy]`
 
 ```bash
 sudo apt update && sudo apt install -y podman podman-compose uidmap passt
-sudo adduser --disabled-password --gecos "" vibra
-sudo loginctl enable-linger vibra
-sudo install -d -m 700 -o vibra -g vibra /home/vibra/.ssh
-# añade tu clave pública a /home/vibra/.ssh/authorized_keys (propietario vibra, modo 600)
-sudo ufw allow from 10.42.0.0/16 to any port 5080 proto tcp    # solo los pods de k3s
 ```
 
-No abras el 5080 a nadie más.
+`podman` ejecuta los contenedores; `podman-compose` lee `compose.yaml`; `uidmap` y `passt` permiten usuarios y red sin root.
 
-Desde tu equipo, en la raíz de `vibra-backend`:
+```bash
+sudo adduser --disabled-password --gecos "" vibra
+sudo loginctl enable-linger vibra
+```
+
+El primero crea el usuario de la aplicación, sin contraseña. El segundo mantiene sus procesos al cerrar la sesión y los arranca con el servidor; sin él, la API se apagaría al desconectarte.
+
+Da acceso por SSH a `vibra` copiando la misma clave pública autorizada para `deploy`:
+
+```bash
+sudo install -d -m 700 -o vibra -g vibra /home/vibra/.ssh
+sudo install -m 600 -o vibra -g vibra ~/.ssh/authorized_keys /home/vibra/.ssh/authorized_keys
+```
+
+```bash
+sudo ufw allow from 10.42.0.0/16 to any port 5080 proto tcp
+```
+
+Solo los pods de k3s (`10.42.0.0/16`), es decir, Traefik, pueden llegar a la API. **No abras el 5080 a nadie más**: se saltaría el TLS y permitiría falsificar la IP del cliente.
+
+### 4. Archivos y secretos
+
+`[PC]` Copia la configuración y la semilla:
 
 ```bash
 ssh vibra@<ip> 'mkdir -p vibra'
 scp -r deploy/. ../vibra-db/seeds/0001_the_new_abnormal.sql vibra@<ip>:vibra/
 ```
 
-Como `vibra` (entra por SSH, no con `su`):
+`[vibra]` Crea el `.env`, legible solo por ese usuario:
 
 ```bash
 cd ~/vibra && cp .env.example .env && chmod 600 .env
-nano .env        # rellena todo menos Streaming__SigningKey y borra esa línea
+nano .env
 ```
 
-Copia la clave de streaming desde tu equipo sin mostrarla:
+| Variable | Valor |
+|---|---|
+| `VIBRA_TAG` | La etiqueta del paso 1 |
+| `POSTGRES_PASSWORD` | `openssl rand -hex 32`. Solo hexadecimal: va dentro de la cadena de conexión |
+| `Jwt__SigningKey` | `openssl rand -base64 48`. Nueva, distinta de la de desarrollo |
+| `Streaming__SigningKey` | Borra la línea; se añade abajo |
+| `Streaming__CdnBaseUrl` e `Images__BaseUrl` | La URL del Worker, sin barra final |
+
+`[PC]` La clave de streaming debe ser **la misma** que la del Worker. Así se copia sin mostrarla:
 
 ```bash
 dotnet user-secrets list --project src/Vibra.Api \
@@ -68,66 +138,245 @@ dotnet user-secrets list --project src/Vibra.Api \
   | ssh vibra@<ip> 'cat >> vibra/.env'
 ```
 
-De vuelta en el servidor:
+Guarda una copia del `.env` en tu gestor de contraseñas. Nunca lo versiones ni lo pegues en un chat. `POSTGRES_PASSWORD` solo se aplica al crear la base: cambiarla después en el `.env` no cambia la de PostgreSQL.
+
+### 5. Primer arranque
+
+`[vibra]`
 
 ```bash
-podman login ghcr.io -u GDB-11 --authfile ~/.config/containers/auth.json
+cd ~/vibra
 podman-compose up -d
-podman logs -f vibra-api          # aplica las migraciones al arrancar; Ctrl+C para salir
-curl -i -H 'Host: vibra-api.rxlink.xyz' http://localhost:5080/v1/me     # 401
-podman exec -i vibra-postgres psql -U vibra -d VibraDB -v ON_ERROR_STOP=1 < 0001_the_new_abnormal.sql    # una sola vez
-systemctl --user enable --now podman-restart.service
-mkdir -p ~/.config/systemd/user && cp systemd/* ~/.config/systemd/user/
-systemctl --user daemon-reload && systemctl --user enable --now vibra-backup.timer
-./backup.sh
+podman logs -f vibra-api        # Ctrl+C para dejar de mirar
 ```
 
-## 4. HTTPS (administrador)
+`up -d` descarga las imágenes, crea la red y el volumen, arranca PostgreSQL, espera a que esté sano y arranca la API. La API aplica las migraciones al arrancar; si una falla, no arranca. Los avisos sobre `DataProtection-Keys` no afectan: las sesiones usan JWT.
 
-1. **IP real del cliente.** Si el paso 0 mostró `Cluster`, Traefik ve una IP interna y todos compartirían el mismo límite. Añade a `valuesContent` en `k8s/traefik-config.yaml` del repositorio de Sprintmodus que usa el servidor (y en su gemelo), o su `deploy.sh` lo deshará:
+```bash
+curl -i -H 'Host: vibra-api.rxlink.xyz' http://localhost:5080/v1/me     # 401
+```
 
-   ```yaml
-   service:
-     spec:
-       externalTrafficPolicy: Local
-   ```
+Un `401` es correcto: la API responde y exige sesión. La cabecera `Host` hace falta porque la API solo acepta su nombre público (`AllowedHosts`).
 
-   Aplícalo con ese `deploy.sh`. Traefik se reinicia: corte breve de Sprintmodus. Comprueba `https://sprintmodus.com`.
-2. Crear la ruta:
+Carga el álbum de demostración, **una sola vez**:
 
-   ```bash
-   cd /home/vibra/vibra/k8s
-   sed "s/__NODE_IP__/<INTERNAL-IP del nodo>/" vibra-edge.yaml | sudo kubectl apply -f -
-   sudo kubectl -n kube-system logs deploy/traefik --since=3m | grep -iE 'acme|certificate'
-   ```
+```bash
+podman exec -i vibra-postgres psql -U vibra -d VibraDB -v ON_ERROR_STOP=1 < 0001_the_new_abnormal.sql
+```
 
-## 5. Verificar desde fuera
+Activa el arranque automático tras un reinicio y comprueba la política y los límites de memoria:
+
+```bash
+systemctl --user enable --now podman-restart.service
+podman inspect -f '{{.Name}} {{.HostConfig.RestartPolicy.Name}} {{.HostConfig.Memory}}' vibra-api vibra-postgres
+```
+
+Los dos deben mostrar `always` y un límite distinto de 0.
+
+### 6. HTTPS
+
+#### 6.1 Conservar la IP real del cliente
+
+Con `externalTrafficPolicy: Cluster`, Traefik ve una IP interna y todos los usuarios compartirían el mismo límite de peticiones. `Local` conserva la IP original. La API solo confía en `X-Forwarded-For` cuando llega desde la red interna (`Proxy__TrustedNetworks__0`).
+
+Este cambio afecta al Traefik que también usa Sprintmodus. `[deploy]`
+
+```bash
+sudo KUBE_EDITOR=nano kubectl -n kube-system edit helmchartconfig traefik
+```
+
+Dentro de `valuesContent`, al mismo nivel que `additionalArguments:`, con espacios y sin tabuladores:
+
+```yaml
+service:
+  spec:
+    externalTrafficPolicy: Local
+```
+
+```bash
+sudo kubectl -n kube-system get svc traefik -o jsonpath='{.spec.externalTrafficPolicy}{"\n"}'   # Local
+curl -I https://sprintmodus.com                                                                # 200
+```
+
+**Hazlo permanente:** añade esas líneas a `k8s/traefik-config.yaml` en `sprintmodus-deploy` y `sprintmodus-infrastructure`. Si no, el `deploy.sh` de Sprintmodus deshará el cambio.
+
+#### 6.2 Crear la ruta pública
+
+`k8s/vibra-edge.yaml` crea el espacio de nombres `vibra`, un servicio que apunta fuera del clúster (al puerto 5080 del nodo), la redirección a HTTPS, HSTS, un límite general por IP y las dos entradas. Al crearlas, Traefik pide el certificado.
+
+`[PC]` El manifiesto se envía desde tu equipo. No apliques con `sudo` archivos guardados en `/home/vibra`: quien controlara ese usuario podría cambiarlos y ganar control del clúster.
+
+```bash
+sed "s/__NODE_IP__/<ip-del-nodo>/" deploy/k8s/vibra-edge.yaml | ssh deploy@<ip> 'sudo kubectl apply -f -'
+```
+
+`[deploy]` Un minuto después:
+
+```bash
+sudo kubectl -n kube-system logs deploy/traefik --since=3m | grep -iE 'acme|certificate|error'
+```
+
+Debe aparecer `Server responded with a certificate`. Si falla, revisa el DNS y lee el error. **No reapliques ni reinicies Traefik una y otra vez**: Let's Encrypt limita los intentos.
+
+### 7. Verificar
+
+`[PC]`
 
 ```bash
 curl -i https://vibra-api.rxlink.xyz/v1/me      # 401 con certificado válido
-curl -I http://vibra-api.rxlink.xyz/v1/me       # redirige a https
-curl -m 5 http://<ip>:5080/                     # DEBE fallar
+curl -I http://vibra-api.rxlink.xyz/v1/me       # 301 a https
+curl -m 5 http://<ip>:5080/                     # DEBE fallar por tiempo de espera
 curl -I https://sprintmodus.com                 # 200
 ```
 
-Registra una cuenta, lista pistas, pide `/v1/tracks/{id}/stream` y descarga la URL con `Range: bytes=0-99` (206), sin pegarla en ningún sitio. Con más de 20 intentos de inicio de sesión en un minuto debe responder 429; desde otra red (datos móviles), no. Reinicia el servidor una vez y comprueba que todo vuelve solo.
+Después comprueba el recorrido completo: registra una cuenta, inicia sesión, lista `/v1/tracks`, pide `/v1/tracks/{id}/stream` y descarga la URL devuelta con `Range: bytes=0-99`. Debe responder `206`. No pegues la URL firmada ni los tokens en ningún sitio.
 
-## 6. Cerrar el registro
-
-Hasta que exista Billing, **cualquier cuenta escucha las pistas completas**. Cuando hayas creado las tuyas:
+Límite de inicio de sesión:
 
 ```bash
-sudo kubectl apply -f close-registration.yaml
-for p in v1/auth/register V1/AUTH/REGISTER v1/auth/register/ v1/auth/%72egister; do
-  curl -s -o /dev/null -w "$p -> %{http_code}\n" -X POST -H 'Content-Type: application/json' -d '{}' "https://vibra-api.rxlink.xyz/$p"
-done                                            # todas 403; un 400 significa que el bloqueo se puede saltar
+for i in $(seq 25); do
+  curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' \
+    -d '{"email":"nadie@example.com","password":"incorrecta"}' https://vibra-api.rxlink.xyz/v1/auth/login
+done | sort | uniq -c       # unas 20 veces 401 y el resto 429
 ```
 
-## 7. Operación
+Mientras tu red recibe `429`, otra red (datos móviles) debe seguir recibiendo `401`. Si también recibe `429`, la IP real no está llegando: revisa el paso 6.1.
 
-- **Actualizar:** `./backup.sh`, cambia `VIBRA_TAG` en `.env`, `podman-compose pull && podman-compose up -d`.
-- **Volver atrás:** la etiqueta anterior. Las migraciones no se deshacen.
-- **Registros:** `podman logs -f vibra-api`.
-- **Nunca** `podman-compose down -v`: borra la base de datos.
-- Las copias están en el mismo disco: descárgalas de vez en cuando o usa instantáneas de Hetzner.
-- El dominio `rxlink.xyz` caduca en junio de 2027. Cambiarlo implica el DNS, `AllowedHosts` (`compose.yaml`), el host de los Ingress y el ajuste `VIBRA_API_BASE_URL` de iOS.
+Conviene reiniciar el servidor una vez (`sudo reboot`, también corta Sprintmodus) y comprobar que ambas aplicaciones vuelven solas.
+
+### 8. Cerrar el registro
+
+Hasta que exista Billing, **cualquier cuenta escucha las pistas completas**. Crea las cuentas que necesites y ciérralo enseguida. `[PC]`
+
+```bash
+ssh deploy@<ip> 'sudo kubectl apply -f -' < deploy/k8s/close-registration.yaml
+for p in v1/auth/register V1/AUTH/REGISTER v1/auth/register/ v1/auth/%72egister; do
+  curl -s -o /dev/null -w "$p -> %{http_code}\n" -X POST -H 'Content-Type: application/json' -d '{}' "https://vibra-api.rxlink.xyz/$p"
+done
+```
+
+Todas deben responder `403`. Un `400` significa que esa variante se salta el bloqueo. Para reabrir el registro, `[deploy]`:
+
+```bash
+sudo kubectl -n vibra delete ingressroute/close-registration middleware/deny-all
+```
+
+### Conectar un Mac
+
+En `vibra-ios`, con una compilación Debug, cambia el ajuste `VIBRA_API_BASE_URL` en Xcode → Build Settings, o:
+
+```bash
+xcodebuild -scheme Vibra -destination 'platform=iOS Simulator,name=<simulador>' -skipPackagePluginValidation \
+  VIBRA_API_BASE_URL=https://vibra-api.rxlink.xyz build
+```
+
+---
+
+## Publicar versiones nuevas
+
+### Estrategia
+
+```
+rama ──▶ PR (pruebas) ──▶ main ──▶ imagen sha-<7> ──▶ despliegue manual ──▶ comprobación
+```
+
+| Decisión | Motivo |
+|---|---|
+| `main` siempre se puede desplegar | Todo entra por PR con las pruebas en verde |
+| Se despliega una etiqueta concreta, nunca `latest` | Se sabe qué corre y se puede volver atrás |
+| La publicación es automática; el despliegue, manual | El servidor se comparte y GitHub no necesita ninguna clave de acceso a él |
+| Un corte breve en cada despliegue | Hay una sola instancia, y solo una debe migrar a la vez. Despliega cuando nadie esté usando la demo |
+
+Si los despliegues llegan a ser frecuentes, el siguiente paso sería un trabajo de GitHub Actions con aprobación manual que entre por SSH con una clave exclusiva y limitada a ejecutar la actualización.
+
+### Antes de integrar
+
+1. `dotnet build` y `dotnet test`.
+2. **Esquema:** escribe la migración nueva en `vibra-db`, ejecuta `./scripts/sync-db.sh` y sigue las reglas de abajo.
+3. **Contrato:** si cambió un endpoint o un DTO, ejecuta `./scripts/export-openapi.sh` y abre la PR en `vibra-contracts`.
+4. **Configuración:** una variable nueva se añade a `compose.yaml` y a `.env.example`.
+
+### Compatibilidad
+
+Las apps instaladas no se actualizan a la vez que la API.
+
+- Dentro de `/v1`, solo cambios compatibles: endpoints nuevos, campos opcionales nuevos en las peticiones y campos nuevos en las respuestas.
+- Quitar o renombrar un campo, cambiar su tipo, exigir uno nuevo o añadir un valor a un enumerado que el cliente no tolere rompe a los clientes. Eso va en `/v2` o se coordina con la app.
+- La API rechaza campos desconocidos: **publica la API antes** que la versión de la app que envía un campo nuevo.
+
+### Migraciones
+
+Solo avanzan: volver a la imagen anterior no deshace el esquema, y no hay copia que restaurar. Por eso, usa dos versiones para cualquier cambio destructivo:
+
+1. **Ampliar:** añade la columna o tabla nueva, opcional o con valor por defecto, sin quitar nada. El código anterior debe seguir funcionando.
+2. **Contraer:** en una versión posterior, cuando la anterior ya no haga falta, elimina lo viejo.
+
+Cada script se ejecuta en su propia transacción. Si falla el tercero de tres, los dos primeros quedan aplicados. Antes de integrar, prueba la migración sobre una base local con datos, no solo vacía.
+
+### Desplegar
+
+1. Espera a que Actions esté en verde y copia la etiqueta.
+2. Si cambió `compose.yaml`, cópialo `[PC]`: `scp deploy/compose.yaml vibra@<ip>:vibra/`
+3. Si cambió `k8s/`, aplícalo como en los pasos 6.2 u 8.
+4. `[vibra]` Añade al `.env` las variables nuevas, apunta la etiqueta actual y cambia a la nueva:
+
+   ```bash
+   cd ~/vibra
+   grep '^VIBRA_TAG=' .env                                  # apúntala: es tu vuelta atrás
+   sed -i 's/^VIBRA_TAG=.*/VIBRA_TAG=sha-<7>/' .env
+   podman-compose pull && podman-compose down && podman-compose up -d
+   ```
+
+   Primero descarga, para que el corte sea corto y no pare nada si la etiqueta no existe. `down` (sin `-v`) quita los contenedores y conserva los datos.
+
+5. `[vibra]` Comprueba:
+
+   ```bash
+   podman ps                                                # los dos en marcha
+   podman inspect -f '{{.ImageName}}' vibra-api             # la etiqueta nueva
+   podman logs --since 5m vibra-api                         # sin errores
+   curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: vibra-api.rxlink.xyz' http://localhost:5080/v1/me   # 401
+   ```
+
+6. `[PC]` Inicia sesión y reproduce una pista.
+
+### Volver atrás
+
+`[vibra]` Repite el punto 4 con la etiqueta anterior. Funciona si las migraciones siguieron la regla de ampliar y contraer. Si el fallo está en una migración, corrige con un commit nuevo; un script ya aplicado no se edita ni se vuelve a ejecutar.
+
+### Actualizar lo demás
+
+- **Imagen base de .NET:** se renueva al construir. Publica con un commit nuevo; volver a lanzar el flujo sobre el mismo commit sobrescribe su etiqueta.
+- **PostgreSQL:** una versión menor es cambiar la etiqueta en `compose.yaml`. Una versión mayor exige exportar e importar los datos: no la cambies sin planificarlo.
+- **Sistema:** `[deploy]` `sudo apt update && sudo apt upgrade` de vez en cuando.
+
+---
+
+## Operación
+
+| Tarea | `[vibra]` |
+|---|---|
+| Estado y memoria | `podman ps`, `podman stats --no-stream`, `free -m` |
+| Registros | `podman logs -f vibra-api` |
+| Reiniciar la API (sin releer el `.env`) | `podman restart vibra-api` |
+| Aplicar cambios del `.env` | `podman-compose down && podman-compose up -d` |
+| Espacio en disco | `df -h /`, `podman images` |
+| Borrar una imagen antigua | `podman rmi <imagen:etiqueta>` (conserva la anterior) |
+
+**Nunca** ejecutes `podman-compose down -v` ni `podman volume rm`: borran la base de datos.
+
+El dominio `rxlink.xyz` caduca en junio de 2027. Cambiarlo implica el DNS, `AllowedHosts` (`compose.yaml`), el host en los dos archivos de `k8s/` y `VIBRA_API_BASE_URL` en iOS.
+
+## Problemas habituales
+
+| Síntoma | Causa probable |
+|---|---|
+| `sudo` pide contraseña | Estás como `vibra` o en tu equipo. Entra como `deploy` |
+| `400` en el `curl` local a `/v1/me` | Falta la cabecera `Host` |
+| `502` o `504` | La API está parada, o falta la regla de `ufw` del puerto 5080 |
+| `404` en la URL pública | No se aplicó `vibra-edge.yaml` o el host no coincide |
+| Certificado no válido | DNS sin propagar o fallo de Let's Encrypt: mira los registros de Traefik |
+| La API se reinicia sin parar | `podman logs vibra-api`: variable que falta o migración fallida |
+| `403` al descargar audio | `Streaming__SigningKey` distinta de la del Worker, o URL caducada |
+| `429` para todos a la vez | La IP real no llega: paso 6.1 |
+| La API no vuelve tras reiniciar | Falta `enable-linger` o `podman-restart.service` |
