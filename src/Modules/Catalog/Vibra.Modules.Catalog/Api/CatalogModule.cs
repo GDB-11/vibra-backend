@@ -27,11 +27,13 @@ public static class CatalogModule
         services.AddScoped<IArtistRepository, ArtistRepository>();
         services.AddScoped<IAlbumRepository, AlbumRepository>();
         services.AddScoped<ITrackRepository, TrackRepository>();
+        services.AddScoped<ICatalogCodeRepository, CatalogCodeRepository>();
         services.AddSingleton<ICoverUrlBuilder, CoverUrlBuilder>();
         services.AddScoped<IArtistService, ArtistService>();
         services.AddScoped<IAlbumService, AlbumService>();
         services.AddScoped<ITrackService, TrackService>();
         services.AddScoped<ITrackLookup, TrackLookup>();
+        services.AddScoped<ICatalogCodeLookup, CatalogCodeLookup>();
         services.AddSingleton<IArtistErrorMapper, ArtistErrorMapper>();
         services.AddSingleton<IAlbumErrorMapper, AlbumErrorMapper>();
         services.AddSingleton<ITrackErrorMapper, TrackErrorMapper>();

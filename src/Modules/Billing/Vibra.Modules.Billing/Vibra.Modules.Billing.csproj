@@ -9,6 +9,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../../Shared/Vibra.Shared.Domain/Vibra.Shared.Domain.csproj" />
+    <ProjectReference Include="../../Catalog/Vibra.Modules.Catalog/Vibra.Modules.Catalog.csproj" />
+    <ProjectReference Include="../../Identity/Vibra.Modules.Identity/Vibra.Modules.Identity.csproj" />
     <ProjectReference Include="../../../Shared/Vibra.Shared.Api/Vibra.Shared.Api.csproj" />
     <ProjectReference Include="../../../Shared/Vibra.Shared.Infrastructure/Vibra.Shared.Infrastructure.csproj" />
   </ItemGroup>

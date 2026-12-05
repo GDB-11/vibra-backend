@@ -14,3 +14,23 @@ internal sealed record PlanRow(Guid PlanCode, string Interval, int PriceCents, s
             StoreProductId = StoreProductId,
         };
 }
+
+// Npgsql entrega timestamptz como DateTime en UTC.
+internal sealed record SubscriptionRow(
+    Guid PlanCode, string Interval, string Status, DateTime CurrentPeriodEnd, bool CancelAtPeriodEnd)
+{
+    public Subscription ToSubscription() =>
+        new()
+        {
+            PlanCode = PlanCode,
+            Interval = Enum.Parse<PlanInterval>(Interval),
+            Status = Enum.Parse<SubscriptionStatus>(Status),
+            CurrentPeriodEnd = new DateTimeOffset(CurrentPeriodEnd),
+            CancelAtPeriodEnd = CancelAtPeriodEnd,
+        };
+}
+
+internal sealed record PurchasedItemRow(long? TrackId, long? AlbumId)
+{
+    public PurchasedItem ToItem() => new(TrackId, AlbumId);
+}

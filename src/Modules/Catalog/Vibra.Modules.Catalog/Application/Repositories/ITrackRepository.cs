@@ -19,4 +19,7 @@ internal interface ITrackRepository
 
     /// <summary>Identificador interno de una pista visible, o <c>null</c> si no existe o no está lista.</summary>
     Task<Result<long?, RepositoryError>> FindReadyTrackIdAsync(Guid trackCode, CancellationToken cancellationToken);
+
+    /// <summary>Álbum de una pista, en cualquier estado, o <c>null</c> si la pista no existe.</summary>
+    Task<Result<long?, RepositoryError>> FindAlbumIdAsync(long trackId, CancellationToken cancellationToken);
 }

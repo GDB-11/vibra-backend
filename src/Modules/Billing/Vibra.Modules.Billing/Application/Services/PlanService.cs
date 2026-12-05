@@ -3,7 +3,7 @@ using Vibra.Modules.Billing.Application.Contracts;
 using Vibra.Modules.Billing.Application.Errors;
 using Vibra.Modules.Billing.Application.Repositories;
 using Vibra.Modules.Billing.Domain;
-using static Vibra.Modules.Billing.Application.Errors.RepositoryErrorTranslation;
+using static Vibra.Modules.Billing.Application.Errors.ErrorTranslation;
 
 namespace Vibra.Modules.Billing.Application.Services;
 
