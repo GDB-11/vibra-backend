@@ -7,7 +7,18 @@ namespace Vibra.Modules.Billing.Application.Errors;
 internal static class ErrorTranslation
 {
     public static BillingModuleError ToModuleError(RepositoryError error) =>
-        new BillingModuleError.DataAccess(error.Cause);
+        error switch
+        {
+            IdempotencyKeyReused => new BillingModuleError.IdempotencyKeyReused(),
+            PurchaseAlreadyExists => new BillingModuleError.DuplicatePurchase(),
+            RepositoryFailure failure => new BillingModuleError.DataAccess(failure.Cause),
+        };
+
+    public static BillingModuleError ToModuleError(PaymentGatewayError error) =>
+        error switch
+        {
+            PaymentGatewayError.DemoModeDisabled => new BillingModuleError.DemoModeDisabled(),
+        };
 
     public static BillingModuleError ToModuleError(IdentityModuleError error) =>
         error switch

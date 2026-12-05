@@ -141,6 +141,7 @@ nano .env
 | `Jwt__SigningKey` | `openssl rand -base64 48`. Nueva, distinta de la de desarrollo |
 | `Streaming__SigningKey` | Borra la línea; se añade abajo |
 | `Streaming__CdnBaseUrl` e `Images__BaseUrl` | La URL del Worker, sin barra final |
+| `Billing__DemoMode` | `true` para registrar transacciones de StoreKit; ver el paso 8 |
 
 `[PC]` La clave de streaming debe ser **la misma** que la del Worker. Así se copia sin mostrarla:
 
@@ -261,7 +262,7 @@ Conviene reiniciar el servidor una vez (`sudo reboot`, también corta Sprintmodu
 
 ### 8. Cerrar el registro
 
-Hasta que exista Billing, **cualquier cuenta escucha las pistas completas**. Crea las cuentas que necesites y ciérralo enseguida. `[PC]`
+Con `Billing__DemoMode=true`, **cualquier cuenta puede darse acceso a las pistas completas** enviando una transacción inventada. Crea las cuentas que necesites y ciérralo enseguida. `[PC]`
 
 ```bash
 ssh deploy@<ip> 'sudo kubectl apply -f -' < deploy/k8s/close-registration.yaml

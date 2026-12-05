@@ -28,6 +28,10 @@ internal static class ErrorTranslation
             BillingModuleError.UserNotFound => new StreamingModuleError.UserNotFound(),
             BillingModuleError.TrackNotFound => new StreamingModuleError.TrackNotFound(),
             BillingModuleError.DataAccess dataAccess => new StreamingModuleError.DataAccess(dataAccess.Exception),
+            // Comprobar un derecho no produce estos casos.
+            BillingModuleError.Validation or BillingModuleError.DemoModeDisabled or BillingModuleError.ProductNotFound
+                or BillingModuleError.DuplicatePurchase or BillingModuleError.IdempotencyKeyReused
+                or BillingModuleError.NoActiveSubscription => Unexpected("Billing", error.GetType()),
         };
 
     public static StreamingModuleError ToModuleError(CatalogModuleError error) =>

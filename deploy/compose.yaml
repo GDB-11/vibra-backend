@@ -36,6 +36,8 @@ services:
       Streaming__SigningKey: ${Streaming__SigningKey:?define Streaming__SigningKey en .env}
       Streaming__CdnBaseUrl: ${Streaming__CdnBaseUrl:?define Streaming__CdnBaseUrl en .env}
       Images__BaseUrl: ${Images__BaseUrl:?define Images__BaseUrl en .env}
+      # Con true la API confía en las transacciones que envía la app (decisión 010).
+      Billing__DemoMode: ${Billing__DemoMode:-true}
       AllowedHosts: vibra-api.rxlink.xyz
       # El puerto 5080 solo lo alcanzan el propio servidor y los pods de k3s (ufw).
       Proxy__TrustedNetworks__0: 10.0.0.0/8

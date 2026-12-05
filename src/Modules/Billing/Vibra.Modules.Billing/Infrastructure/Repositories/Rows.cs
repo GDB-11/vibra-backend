@@ -34,3 +34,15 @@ internal sealed record PurchasedItemRow(long? TrackId, long? AlbumId)
 {
     public PurchasedItem ToItem() => new(TrackId, AlbumId);
 }
+
+internal sealed record PaymentRow(
+    long PaymentId, long UserId, string Kind, string? StoreTransactionId, int AmountCents, string Currency)
+{
+    /// <summary>Indica si es el pago que dejó esa misma solicitud.</summary>
+    public bool Matches(StoreTransaction transaction, string kind) =>
+        UserId == transaction.UserId
+        && Kind == kind
+        && StoreTransactionId == transaction.TransactionId
+        && AmountCents == transaction.AmountCents
+        && Currency == transaction.Currency;
+}
