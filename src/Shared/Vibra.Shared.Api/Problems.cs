@@ -11,6 +11,11 @@ public static class Problems
 
     /// <summary>Crea un problema. <paramref name="detail"/> debe ser seguro para el cliente.</summary>
     public static ProblemDetails Create(int status, string type, string title, string detail) =>
+        Create<ProblemDetails>(status, type, title, detail);
+
+    /// <summary>Como <see cref="Create"/>, para un problema que añade sus propios campos.</summary>
+    public static TProblem Create<TProblem>(int status, string type, string title, string detail)
+        where TProblem : ProblemDetails, new() =>
         new()
         {
             Type = TypePrefix + type,

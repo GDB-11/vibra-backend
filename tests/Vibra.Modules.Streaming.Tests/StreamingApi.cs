@@ -102,6 +102,9 @@ public sealed class StreamingApi : IAsyncDisposable
 
     public string ConnectionString { get; }
 
+    /// <summary>Correo de la cuenta con la sesión iniciada.</summary>
+    public string Email { get; } = $"persona-{Guid.NewGuid():N}@example.com";
+
     public static async Task<StreamingApi> StartAsync(PostgresFixture postgres)
     {
         var api = new StreamingApi(await postgres.CreateDatabaseAsync());
@@ -126,7 +129,7 @@ public sealed class StreamingApi : IAsyncDisposable
     {
         using var response = await Client.PostAsJsonAsync("/v1/auth/register", new
         {
-            email = $"persona-{Guid.NewGuid():N}@example.com",
+            email = Email,
             password = "Correcta-123",
             displayName = "Persona",
         });
@@ -137,7 +140,10 @@ public sealed class StreamingApi : IAsyncDisposable
     }
 }
 
-/// <summary>Una API con una pista lista y con audio, una lista sin audio y una pendiente con audio.</summary>
+/// <summary>
+/// Una API con una pista lista con audio completo y vista previa, una lista sin audio, una pendiente con
+/// audio y una que solo tiene vista previa. La cuenta empieza sin derechos.
+/// </summary>
 public sealed class StreamingFixture : IAsyncLifetime
 {
     public static readonly Guid WithAudio = new("d0000000-0000-4000-8000-000000000001");
@@ -145,8 +151,10 @@ public sealed class StreamingFixture : IAsyncLifetime
     public static readonly Guid Pending = new("d0000000-0000-4000-8000-000000000003");
     public static readonly Guid OnlyPreview = new("d0000000-0000-4000-8000-000000000004");
     public static readonly Guid FullFileKey = new("f0000000-0000-4000-8000-000000000001");
+    public static readonly Guid Album = new("b0000000-0000-4000-8000-000000000001");
     public static readonly Guid PendingFileKey = new("f0000000-0000-4000-8000-000000000003");
-    public static readonly Guid PreviewFileKey = new("f0000000-0000-4000-8000-000000000004");
+    public static readonly Guid OnlyPreviewFileKey = new("f0000000-0000-4000-8000-000000000004");
+    public static readonly Guid PreviewFileKey = new("f0000000-0000-4000-8000-000000000005");
 
     private readonly PostgresFixture _postgres = new();
 
@@ -155,8 +163,14 @@ public sealed class StreamingFixture : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await _postgres.InitializeAsync();
-        Api = await StreamingApi.StartAsync(_postgres);
-        await Api.ExecuteAsync(
+        Api = await StartApiAsync();
+    }
+
+    /// <summary>Otra API con su propia base y los mismos datos.</summary>
+    public async Task<StreamingApi> StartApiAsync()
+    {
+        var api = await StreamingApi.StartAsync(_postgres);
+        await api.ExecuteAsync(
             """
             INSERT INTO catalog."Artist" ("ArtistCode", "Name") VALUES ('a0000000-0000-4000-8000-000000000001', 'Banda');
 
@@ -181,10 +195,16 @@ public sealed class StreamingFixture : IAsyncLifetime
             FROM (VALUES
                 ('d0000000-0000-4000-8000-000000000001', 'Full', 'f0000000-0000-4000-8000-000000000001'),
                 ('d0000000-0000-4000-8000-000000000003', 'Full', 'f0000000-0000-4000-8000-000000000003'),
-                ('d0000000-0000-4000-8000-000000000004', 'Preview', 'f0000000-0000-4000-8000-000000000004')
+                ('d0000000-0000-4000-8000-000000000004', 'Preview', 'f0000000-0000-4000-8000-000000000004'),
+                ('d0000000-0000-4000-8000-000000000001', 'Preview', 'f0000000-0000-4000-8000-000000000005')
             ) AS v(track, kind, key)
             JOIN catalog."Track" t ON t."TrackCode" = v.track::uuid;
+
+            INSERT INTO billing."Plan" ("PlanCode", "Interval", "PriceCents", "Currency", "StoreProductId")
+            VALUES ('11111111-1111-4111-8111-111111111111', 'Monthly', 700, 'PEN', 'prueba.mensual');
             """);
+
+        return api;
     }
 
     public async Task DisposeAsync()

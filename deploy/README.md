@@ -366,12 +366,13 @@ Están en `vibra-db/seeds/`. No son migraciones: ni la imagen las incluye ni la 
 |---|---|---|
 | `0001_the_new_abnormal.sql` | Álbum de demostración (sus audios deben estar en R2; ver la cabecera del archivo) | `catalog."Album"` tiene filas |
 | `0002_plans.sql` | Planes mensual y anual; sin ella, `/v1/plans` responde una lista vacía | `billing."Plan"` tiene filas |
+| `NNNN_previews.sql` | Vistas previas de 30 s; la genera `vibra-cdn-worker/scripts/vistas-previas.py`. Antes, sube los AAC a R2 y despliega el Worker | `streaming."AudioFile"` tiene filas `Preview` |
 
 `[vibra]` Comprueba antes de cargar:
 
 ```bash
 podman exec vibra-postgres psql -U vibra -d VibraDB \
-  -c 'select (select count(*) from catalog."Album") as albumes, (select count(*) from billing."Plan") as planes'
+  -c 'select (select count(*) from catalog."Album") as albumes, (select count(*) from billing."Plan") as planes, (select count(*) from streaming."AudioFile" where "Kind" = $$Preview$$) as previas'
 ```
 
 Carga solo las que falten:

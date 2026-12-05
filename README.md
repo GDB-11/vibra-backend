@@ -137,10 +137,11 @@ Todas las lecturas requieren sesión. Solo muestran las pistas `Ready`; un álbu
 
 ## Reproducción
 
-`GET /v1/tracks/{id}/stream` (`getTrackStream`) devuelve `{ "url", "expiresAt" }`: una URL firmada de corta duración al archivo completo de la pista. Los bytes de audio nunca pasan por la API: el cliente los pide a la CDN.
+`GET /v1/tracks/{id}/stream` (`getTrackStream`) devuelve `{ "url", "expiresAt" }`: una URL firmada de corta duración al archivo completo de la pista, solo si el usuario tiene derecho a ella (ver [Derechos](#derechos)). Los bytes de audio nunca pasan por la API: el cliente los pide a la CDN.
 
-- **Respuestas:** 200, 400 (cualquier parámetro de consulta), 401, 404 (`track-not-found` si la pista no existe o no está lista; `audio-not-available` si no tiene archivo completo) y 500.
-- **Formato de la URL:** `{Streaming:CdnBaseUrl}/tracks/{FileKey}.flac?exp={segundos Unix}&sig={firma}`. La firma es base64url (sin relleno) de `HMAC-SHA256(Streaming:SigningKey, "tracks/{FileKey}.flac\n{exp}")`. El Worker de la CDN debe recalcularla con la misma clave y rechazar con 403 las URL sin firma, alteradas o expiradas.
+- **Respuestas:** 200, 400 (cualquier parámetro de consulta), 401 (sin sesión válida o si la cuenta ya no existe), 403, 404 (`track-not-found` si la pista no existe o no está lista; `audio-not-available` si el usuario tiene derecho pero falta el archivo completo) y 500.
+- **Sin derecho (403):** Problem Details `urn:vibra:problem:playback-locked` con `previewUrl`, una URL firmada a la vista previa AAC de 30 s con la misma vigencia. Si la pista no tiene vista previa, `previewUrl` se omite; nunca se concede el acceso porque falte un archivo.
+- **Formato de la URL:** `{Streaming:CdnBaseUrl}/{ruta}?exp={segundos Unix}&sig={firma}`, donde `ruta` es `tracks/{FileKey}.flac` o `previews/{FileKey}.m4a` (cada archivo con su propia clave). La firma es base64url (sin relleno) de `HMAC-SHA256(Streaming:SigningKey, "{ruta}\n{exp}")`. El Worker de la CDN debe recalcularla con la misma clave y rechazar con 403 las URL sin firma, alteradas o expiradas.
 - **Registros:** nunca se registra una URL firmada completa.
 
 | Opción | Valor |
@@ -149,7 +150,9 @@ Todas las lecturas requieren sesión. Solo muestran las pistas `Ready`; un álbu
 | `Streaming:SigningKey` | Secreto de al menos 32 caracteres. Obligatorio. Usa `dotnet user-secrets set "Streaming:SigningKey" "$(openssl rand -base64 48)" --project src/Vibra.Api` o `Streaming__SigningKey` en despliegue |
 | `Streaming:UrlLifetime` | Vigencia de la URL, entre 1 minuto y 1 hora. 15 minutos por defecto; debe superar la duración de la pista |
 
-**Limitaciones conocidas:** cualquier usuario autenticado obtiene la pista completa. `IEntitlementService.CanPlayAsync` (ver [Derechos](#derechos)) ya existe, pero la reproducción todavía no lo consulta: cuando lo haga, sin derecho la respuesta será 403 con `previewUrl`. Tampoco se pide otra URL al expirar durante la reproducción: lo resuelve el cliente.
+**Vistas previas:** hasta la ingesta (Sprint 3) se generan a mano con `vibra-cdn-worker/scripts/vistas-previas.py`, que escribe su propia semilla.
+
+**Limitaciones conocidas:** hasta el registro de transacciones (VIBR2-1111), la API no puede crear suscripciones ni compras: para probar la pista completa hay que insertarlas con SQL. La URL firmada sigue sirviendo hasta que expira aunque el derecho termine antes. No se pide otra URL al expirar durante la reproducción: lo resuelve el cliente.
 
 ## Planes
 
