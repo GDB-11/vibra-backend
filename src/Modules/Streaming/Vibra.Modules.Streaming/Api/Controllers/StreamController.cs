@@ -25,12 +25,16 @@ public sealed class StreamController : FunctionalController
         _errorMapper = errorMapper;
     }
 
-    /// <summary>Devuelve una URL firmada de corta duración para reproducir la pista completa.</summary>
+    /// <summary>
+    /// Devuelve una URL firmada de corta duración para reproducir la pista completa. Sin suscripción activa
+    /// ni compra de la pista o de su álbum, responde 403 con la URL de la vista previa de 30 s.
+    /// </summary>
     [HttpGet("{id:guid}/stream", Name = "getTrackStream")]
     [NoQuery]
     [ProducesResponseType<StreamResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<PlaybackLockedProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
     public Task<IActionResult> GetStream(Guid id, CancellationToken cancellationToken) =>
