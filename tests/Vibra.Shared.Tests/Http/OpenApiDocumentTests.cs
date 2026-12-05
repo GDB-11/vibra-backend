@@ -25,6 +25,35 @@ public sealed class OpenApiDocumentTests : IClassFixture<ProbeApiFactory>
             types, list => list.Contains("string") && (list.Contains("integer") || list.Contains("number")));
     }
 
+    // El generador de Swift omite una propiedad declarada como oneOf con una rama null.
+    [Fact]
+    public async Task Nullable_objects_are_declared_on_the_referenced_schema()
+    {
+        using var client = _factory.CreateClient();
+
+        var document = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json")).RootElement;
+        var schemas = document.GetProperty("components").GetProperty("schemas");
+        var subscription = schemas.GetProperty("EntitlementsResponse").GetProperty("properties")
+            .GetProperty("subscription");
+        var types = schemas.GetProperty("SubscriptionResponse").GetProperty("type").EnumerateArray()
+            .Select(item => item.GetString())
+            .Order();
+
+        Assert.Equal("#/components/schemas/SubscriptionResponse", subscription.GetProperty("$ref").GetString());
+        Assert.Equal(["null", "object"], types);
+        Assert.False(HasNullOnlySchema(document));
+    }
+
+    private static bool HasNullOnlySchema(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Array => element.EnumerateArray().Any(HasNullOnlySchema),
+        JsonValueKind.Object => element.EnumerateObject().Any(property =>
+            property is { Name: "type", Value.ValueKind: JsonValueKind.String }
+                && property.Value.GetString() == "null"
+            || HasNullOnlySchema(property.Value)),
+        _ => false,
+    };
+
     private static IEnumerable<List<string?>> TypeLists(JsonElement element)
     {
         if (element.ValueKind == JsonValueKind.Array)

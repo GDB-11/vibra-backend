@@ -40,6 +40,7 @@ builder.Services.AddOpenApi(options =>
     options.AddDocumentTransformer((document, _, _) =>
     {
         document.Info = new OpenApiInfo { Title = "Vibra API", Version = "0.1.0" };
+        NullableReferences.Rewrite(document);
         return Task.CompletedTask;
     });
 });
