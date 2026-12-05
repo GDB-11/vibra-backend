@@ -16,10 +16,15 @@ internal sealed class Subscription
 
     /// <summary>
     /// Estado en el instante indicado (decisión 009). Una suscripción guardada como activa cuyo
-    /// periodo ya terminó está caducada, aunque nada haya actualizado la fila.
+    /// periodo ya terminó está cancelada o caducada, aunque nada haya actualizado la fila.
     /// </summary>
-    public SubscriptionStatus StatusAt(DateTimeOffset now) =>
-        Status == SubscriptionStatus.Active && now >= CurrentPeriodEnd ? SubscriptionStatus.Expired : Status;
+    public SubscriptionStatus StatusAt(DateTimeOffset now)
+    {
+        if (Status != SubscriptionStatus.Active || now < CurrentPeriodEnd)
+            return Status;
+
+        return CancelAtPeriodEnd ? SubscriptionStatus.Canceled : SubscriptionStatus.Expired;
+    }
 
     /// <summary>Indica si da acceso al catálogo en ese instante.</summary>
     public bool IsActiveAt(DateTimeOffset now) => StatusAt(now) == SubscriptionStatus.Active;

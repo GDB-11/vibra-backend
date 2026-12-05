@@ -12,7 +12,10 @@ internal sealed class EntitlementErrorMapper : IEntitlementErrorMapper
             // El token es válido pero su cuenta ya no existe: la sesión no sirve.
             BillingModuleError.UserNotFound => Problems.Unauthorized(),
             BillingModuleError.DataAccess => Problems.Unexpected(),
-            // Este controlador no lo produce.
-            BillingModuleError.TrackNotFound => Problems.Unexpected(),
+            // Este controlador no los produce.
+            BillingModuleError.TrackNotFound or BillingModuleError.Validation or BillingModuleError.DemoModeDisabled
+                or BillingModuleError.ProductNotFound or BillingModuleError.DuplicatePurchase
+                or BillingModuleError.IdempotencyKeyReused or BillingModuleError.NoActiveSubscription =>
+                Problems.Unexpected(),
         };
 }

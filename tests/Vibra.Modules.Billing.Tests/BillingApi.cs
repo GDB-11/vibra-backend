@@ -29,7 +29,7 @@ public sealed class BillingApi : IAsyncDisposable
     private readonly WebApplicationFactory<Program> _host;
     private readonly string _connectionString;
 
-    private BillingApi(string connectionString)
+    private BillingApi(string connectionString, bool? demoMode)
     {
         _connectionString = connectionString;
         _host = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -40,6 +40,9 @@ public sealed class BillingApi : IAsyncDisposable
             builder.UseSetting("Jwt:SigningKey", "clave-solo-para-pruebas-0123456789abcdef");
             builder.UseSetting("Streaming:CdnBaseUrl", "https://cdn.example.test");
             builder.UseSetting("Streaming:SigningKey", "clave-de-streaming-solo-para-pruebas-0123456789");
+            if (demoMode is { } enabled)
+                builder.UseSetting("Billing:DemoMode", enabled ? "true" : "false");
+
             builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(Clock));
         });
         Client = _host.CreateClient();
@@ -58,9 +61,10 @@ public sealed class BillingApi : IAsyncDisposable
     /// <summary>Cliente sin sesión.</summary>
     public HttpClient CreateAnonymousClient() => _host.CreateClient();
 
-    public static async Task<BillingApi> StartAsync(PostgresFixture postgres)
+    /// <param name="demoMode"><c>null</c> deja <c>Billing:DemoMode</c> sin configurar.</param>
+    public static async Task<BillingApi> StartAsync(PostgresFixture postgres, bool? demoMode = true)
     {
-        var api = new BillingApi(await postgres.CreateDatabaseAsync());
+        var api = new BillingApi(await postgres.CreateDatabaseAsync(), demoMode);
         await api.SignInAsync();
 
         return api;

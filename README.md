@@ -152,7 +152,7 @@ Todas las lecturas requieren sesión. Solo muestran las pistas `Ready`; un álbu
 
 **Vistas previas:** hasta la ingesta (Sprint 3) se generan a mano con `vibra-cdn-worker/scripts/vistas-previas.py`, que escribe su propia semilla.
 
-**Limitaciones conocidas:** hasta el registro de transacciones (VIBR2-1111), la API no puede crear suscripciones ni compras: para probar la pista completa hay que insertarlas con SQL. La URL firmada sigue sirviendo hasta que expira aunque el derecho termine antes. No se pide otra URL al expirar durante la reproducción: lo resuelve el cliente.
+**Limitaciones conocidas:** la URL firmada sigue sirviendo hasta que expira aunque el derecho termine antes. No se pide otra URL al expirar durante la reproducción: lo resuelve el cliente.
 
 ## Planes
 
@@ -181,11 +181,52 @@ El backend decide qué puede reproducir cada usuario (decisión 009): con una su
 ```
 
 - `subscription` es la vigente o, si no la hay, la más reciente. Es `null` solo si el usuario nunca se ha suscrito.
-- `status` es `Active`, `Canceled`, `PastDue` o `Expired`. Una suscripción guardada como `Active` cuyo periodo ya terminó se devuelve como `Expired`. Solo `Active` da acceso.
+- `status` es `Active`, `Canceled`, `PastDue` o `Expired`. Una suscripción guardada como `Active` cuyo periodo ya terminó se devuelve como `Canceled` si se había cancelado y como `Expired` si no. Solo `Active` da acceso.
 - Una pista está desbloqueada si `hasActiveSubscription` es `true`, o si su código o el de su álbum está en lo comprado. Las compras se conservan aunque la suscripción caduque.
 - Las dos listas no se paginan, porque la app las necesita enteras para dibujar los candados.
 - La respuesta no se guarda en caché y no admite parámetros de consulta.
 - **Respuestas:** 200, 400 (cualquier parámetro de consulta), 401 (sin sesión válida o si la cuenta ya no existe) y 500.
+
+## Transacciones de StoreKit
+
+`POST /v1/storekit/transactions` (`registerStoreKitTransaction`) requiere sesión y la cabecera `Idempotency-Key`. Registra la compra o la suscripción con su pago y devuelve lo mismo que `GET /v1/me/entitlements`.
+
+```json
+{ "productId": "vibra.plan.monthly", "transactionId": "1000", "expiresDate": "2026-12-05T10:00:00Z" }
+```
+
+- `productId` es el `StoreProductId` de un plan, un álbum o una pista visible (hasta 255 caracteres). `transactionId` admite hasta 64. Los dos solo admiten letras y dígitos ASCII, `.`, `_` y `-`.
+- `expiresDate` es obligatoria en las suscripciones y nula en las compras; en UTC y como máximo dos años por delante. El importe y la moneda salen del backend.
+- **Clave de idempotencia:** un UUID al azar por transacción, el mismo en los reintentos.
+- **Repeticiones:** con la misma clave y los mismos datos, o con otra clave para algo ya registrado (restaurar compras), responde 200 sin escribir nada. La misma clave con otros datos, o la de otro usuario, responde 422.
+- **Suscripciones:** hay una en curso por usuario; una renovación o un cambio de plan la actualiza. Una fecha anterior a la guardada registra el pago pero no acorta el periodo. Una fecha pasada se admite y la suscripción se lee como `Expired`.
+- **Compras:** comprar un álbum teniendo pistas suyas, o una pista de un álbum comprado, se admite sin descuento.
+
+| Respuesta | `type` (`urn:vibra:problem:…`) |
+|---|---|
+| 400 | `validation` |
+| 401 | `unauthorized` |
+| 403 | `demo-mode-disabled` |
+| 404 | `product-not-found` |
+| 409 | `duplicate-purchase`: el usuario ya tiene ese contenido |
+| 422 | `idempotency-key-reused` |
+| 500 | `unexpected` |
+
+**La app debe dar por terminada la transacción con 200 y también con `duplicate-purchase`**, y volver a leer los derechos. Si solo la terminara con 200, la reenviaría indefinidamente.
+
+### Cancelación
+
+`DELETE /v1/subscriptions/current` (`cancelSubscription`) requiere sesión, marca `cancelAtPeriodEnd` y devuelve los derechos. El acceso dura hasta el fin del periodo; después la suscripción se lee como `Canceled`. Repetirlo no cambia nada. Sin suscripción vigente responde 404 (`no-active-subscription`).
+
+### Modo demo y limitaciones conocidas
+
+| Opción | Valor |
+|---|---|
+| `Billing:DemoMode` | `true` para aceptar transacciones. Si falta, es `false` y el endpoint responde 403. En desarrollo: `dotnet user-secrets set "Billing:DemoMode" "true" --project src/Vibra.Api` |
+
+- **El backend confía en la app** (decisión 010): con el modo demo activo, cualquier usuario registrado puede darse acceso enviando una transacción inventada. En producción habría que verificar el JWS con la App Store Server API.
+- **No hay reembolsos:** los datos de la transacción no permiten expresarlos.
+- **La cancelación la comunica la app.** Si el usuario vuelve a activar la renovación, `cancelAtPeriodEnd` sigue en `true` hasta que llega la transacción de la siguiente renovación.
 
 ## Despliegue
 

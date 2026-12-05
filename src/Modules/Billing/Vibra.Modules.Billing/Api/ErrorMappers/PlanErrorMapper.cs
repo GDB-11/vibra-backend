@@ -11,6 +11,9 @@ internal sealed class PlanErrorMapper : IPlanErrorMapper
         {
             BillingModuleError.DataAccess => Problems.Unexpected(),
             // Este controlador no los produce.
-            BillingModuleError.UserNotFound or BillingModuleError.TrackNotFound => Problems.Unexpected(),
+            BillingModuleError.UserNotFound or BillingModuleError.TrackNotFound or BillingModuleError.Validation
+                or BillingModuleError.DemoModeDisabled or BillingModuleError.ProductNotFound
+                or BillingModuleError.DuplicatePurchase or BillingModuleError.IdempotencyKeyReused
+                or BillingModuleError.NoActiveSubscription => Problems.Unexpected(),
         };
 }

@@ -12,4 +12,11 @@ internal interface ISubscriptionRepository
     /// </summary>
     Task<Result<Subscription?, RepositoryError>> FindLatestAsync(
         long userId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Marca la suscripción vigente en <paramref name="now"/> para que termine con su periodo.
+    /// <c>false</c> si no hay ninguna.
+    /// </summary>
+    Task<Result<bool, RepositoryError>> CancelAtPeriodEndAsync(
+        long userId, DateTimeOffset now, CancellationToken cancellationToken);
 }

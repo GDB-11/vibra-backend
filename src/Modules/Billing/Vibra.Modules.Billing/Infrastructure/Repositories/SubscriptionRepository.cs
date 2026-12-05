@@ -23,4 +23,12 @@ internal sealed class SubscriptionRepository : BaseDatabaseService, ISubscriptio
                 exception => (RepositoryError)new FindSubscriptionFailed(exception),
                 cancellationToken)
             .MapAsync(row => row?.ToSubscription());
+
+    public Task<Result<bool, RepositoryError>> CancelAtPeriodEndAsync(
+        long userId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        TryDbAsync(
+            async () => await ExecuteAsync(
+                SubscriptionRepositorySql.CancelAtPeriodEnd, new { UserId = userId, Now = now }, cancellationToken) > 0,
+            exception => (RepositoryError)new CancelSubscriptionFailed(exception),
+            cancellationToken);
 }

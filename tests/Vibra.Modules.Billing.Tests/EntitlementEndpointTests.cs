@@ -69,7 +69,7 @@ public sealed class EntitlementEndpointTests : IClassFixture<PostgresFixture>
     }
 
     [Fact]
-    public async Task Subscription_turns_expired_when_its_period_ends()
+    public async Task Canceled_subscription_reads_canceled_when_its_period_ends()
     {
         await using var api = await BillingApi.StartAsync(_postgres);
         var data = await SeedAsync(api);
@@ -96,7 +96,19 @@ public sealed class EntitlementEndpointTests : IClassFixture<PostgresFixture>
         var expired = await GetAsync(api);
 
         Assert.False(expired.GetProperty("hasActiveSubscription").GetBoolean());
-        Assert.Equal("Expired", expired.GetProperty("subscription").GetProperty("status").GetString());
+        Assert.Equal("Canceled", expired.GetProperty("subscription").GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Subscription_turns_expired_when_its_period_ends()
+    {
+        await using var api = await BillingApi.StartAsync(_postgres);
+        var data = await SeedAsync(api);
+        await data.AddSubscriptionAsync(-Month);
+
+        var body = await GetAsync(api);
+
+        Assert.Equal("Expired", body.GetProperty("subscription").GetProperty("status").GetString());
     }
 
     [Theory]

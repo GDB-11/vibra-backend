@@ -1,3 +1,4 @@
+using Vibra.Modules.Catalog.Application.Contracts;
 using Vibra.Modules.Catalog.Domain;
 
 namespace Vibra.Modules.Catalog.Infrastructure.Repositories;
@@ -66,3 +67,8 @@ internal sealed record TrackRow(
 }
 
 internal sealed record TrackCreditRow(Guid TrackCode, Guid ArtistCode, string Name);
+
+internal sealed record CatalogProductRow(string Type, long ItemId, int PriceCents, string Currency)
+{
+    public CatalogProduct ToProduct() => new(Enum.Parse<CatalogProductType>(Type), ItemId, PriceCents, Currency);
+}

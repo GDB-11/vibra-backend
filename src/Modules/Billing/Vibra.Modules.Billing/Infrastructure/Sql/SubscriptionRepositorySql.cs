@@ -13,4 +13,12 @@ internal static class SubscriptionRepositorySql
                  s."CurrentPeriodEnd" DESC, s."SubscriptionId" DESC
         LIMIT 1
         """;
+
+    public const string CancelAtPeriodEnd =
+        """
+        UPDATE billing."Subscription"
+        SET "CancelAtPeriodEnd" = true
+        WHERE "UserId" = @UserId
+          AND ("Status" = 'PastDue' OR ("Status" = 'Active' AND @Now < "CurrentPeriodEnd"))
+        """;
 }

@@ -1,8 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
 using Vibra.Modules.Billing.Api.ErrorMappers;
+using Vibra.Modules.Billing.Api.Validators;
+using Vibra.Modules.Billing.Application.Contracts;
+using Vibra.Modules.Billing.Application.Payments;
 using Vibra.Modules.Billing.Application.Repositories;
 using Vibra.Modules.Billing.Application.Services;
+using Vibra.Modules.Billing.Infrastructure.Payments;
 using Vibra.Modules.Billing.Infrastructure.Repositories;
+using Vibra.Shared.Api;
 using Vibra.Shared.Infrastructure.Migrations;
 
 namespace Vibra.Modules.Billing.Api;
@@ -23,6 +28,15 @@ public static class BillingModule
         services.AddScoped<IPurchaseRepository, PurchaseRepository>();
         services.AddScoped<IEntitlementService, EntitlementService>();
         services.AddSingleton<IEntitlementErrorMapper, EntitlementErrorMapper>();
+
+        services.AddOptions<BillingSettings>().BindConfiguration(BillingSettings.Section);
+        services.AddSingleton<IPaymentGateway, StoreKitDemoGateway>();
+        services.AddScoped<ITransactionRepository, TransactionRepository>();
+        services.AddScoped<IStoreKitService, StoreKitService>();
+        services.AddSingleton<IStoreKitErrorMapper, StoreKitErrorMapper>();
+        services.AddScoped<ISubscriptionService, SubscriptionService>();
+        services.AddSingleton<ISubscriptionErrorMapper, SubscriptionErrorMapper>();
+        services.AddSingleton<IRequestValidator<StoreKitTransactionRequest>, StoreKitTransactionRequestValidator>();
 
         return services;
     }
