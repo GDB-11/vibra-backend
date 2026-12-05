@@ -149,7 +149,7 @@ Todas las lecturas requieren sesión. Solo muestran las pistas `Ready`; un álbu
 | `Streaming:SigningKey` | Secreto de al menos 32 caracteres. Obligatorio. Usa `dotnet user-secrets set "Streaming:SigningKey" "$(openssl rand -base64 48)" --project src/Vibra.Api` o `Streaming__SigningKey` en despliegue |
 | `Streaming:UrlLifetime` | Vigencia de la URL, entre 1 minuto y 1 hora. 15 minutos por defecto; debe superar la duración de la pista |
 
-**Limitaciones conocidas:** hasta el Sprint 2 (Billing) cualquier usuario autenticado obtiene la pista completa. Después, `IEntitlementService.CanPlay` decidirá y, sin derecho, la respuesta será 403 con `previewUrl`. Tampoco se pide otra URL al expirar durante la reproducción: lo resuelve el cliente.
+**Limitaciones conocidas:** cualquier usuario autenticado obtiene la pista completa. `IEntitlementService.CanPlayAsync` (ver [Derechos](#derechos)) ya existe, pero la reproducción todavía no lo consulta: cuando lo haga, sin derecho la respuesta será 403 con `previewUrl`. Tampoco se pide otra URL al expirar durante la reproducción: lo resuelve el cliente.
 
 ## Planes
 
@@ -158,6 +158,31 @@ Todas las lecturas requieren sesión. Solo muestran las pistas `Ready`; un álbu
 - Los planes y sus precios salen de `billing."Plan"`. En desarrollo se cargan con `seeds/0002_plans.sql` de `vibra-db`; sin filas, `items` va vacío.
 - La lista no se pagina (solo hay un plan por intervalo) y no admite parámetros de consulta.
 - **Respuestas:** 200, 400 (cualquier parámetro de consulta), 401 y 500.
+
+## Derechos
+
+El backend decide qué puede reproducir cada usuario (decisión 009): con una suscripción activa, o si compró la pista o su álbum. En el código es `IEntitlementService.CanPlayAsync`.
+
+`GET /v1/me/entitlements` (`getEntitlements`) requiere sesión y devuelve:
+
+```json
+{
+  "hasActiveSubscription": false,
+  "subscription": {
+    "planId": "<uuid>", "interval": "Monthly", "status": "Expired",
+    "currentPeriodEnd": "2026-12-01T10:00:00+00:00", "cancelAtPeriodEnd": false
+  },
+  "purchasedTrackIds": ["<uuid>"],
+  "purchasedAlbumIds": ["<uuid>"]
+}
+```
+
+- `subscription` es la vigente o, si no la hay, la más reciente. Es `null` solo si el usuario nunca se ha suscrito.
+- `status` es `Active`, `Canceled`, `PastDue` o `Expired`. Una suscripción guardada como `Active` cuyo periodo ya terminó se devuelve como `Expired`. Solo `Active` da acceso.
+- Una pista está desbloqueada si `hasActiveSubscription` es `true`, o si su código o el de su álbum está en lo comprado. Las compras se conservan aunque la suscripción caduque.
+- Las dos listas no se paginan, porque la app las necesita enteras para dibujar los candados.
+- La respuesta no se guarda en caché y no admite parámetros de consulta.
+- **Respuestas:** 200, 400 (cualquier parámetro de consulta), 401 (sin sesión válida o si la cuenta ya no existe) y 500.
 
 ## Despliegue
 

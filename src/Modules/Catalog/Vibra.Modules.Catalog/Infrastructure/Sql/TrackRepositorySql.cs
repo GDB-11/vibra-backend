@@ -45,6 +45,9 @@ internal static class TrackRepositorySql
     public const string FindReadyTrackId =
         """SELECT "TrackId" FROM catalog."Track" WHERE "TrackCode" = @TrackCode AND "Status" = 'Ready'""";
 
+    public const string FindAlbumId =
+        """SELECT "AlbumId" FROM catalog."Track" WHERE "TrackId" = @TrackId""";
+
     public const string Credits =
         """
         SELECT t."TrackCode", ar."ArtistCode", ar."Name"

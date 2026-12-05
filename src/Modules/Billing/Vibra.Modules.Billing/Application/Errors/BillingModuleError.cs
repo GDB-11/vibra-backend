@@ -20,6 +20,12 @@ public closed record BillingModuleError : IModuleError
     /// <inheritdoc />
     public Exception? Cause { get; }
 
+    /// <summary>La cuenta de la sesión ya no existe.</summary>
+    public sealed record UserNotFound() : BillingModuleError("La cuenta ya no existe.");
+
+    /// <summary>No hay una pista con ese identificador.</summary>
+    public sealed record TrackNotFound() : BillingModuleError("No se encontró la pista.");
+
     /// <summary>Fallo de acceso a datos. La excepción solo se registra.</summary>
     public sealed record DataAccess(Exception Exception)
         : BillingModuleError("No se pudo completar la operación.", Exception);

@@ -10,5 +10,7 @@ internal sealed class PlanErrorMapper : IPlanErrorMapper
         error switch
         {
             BillingModuleError.DataAccess => Problems.Unexpected(),
+            // Este controlador no los produce.
+            BillingModuleError.UserNotFound or BillingModuleError.TrackNotFound => Problems.Unexpected(),
         };
 }

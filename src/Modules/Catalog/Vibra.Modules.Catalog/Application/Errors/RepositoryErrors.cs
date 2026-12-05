@@ -23,3 +23,9 @@ internal sealed record ListAlbumTracksFailed(Exception Exception) : RepositoryEr
 internal sealed record FindTrackFailed(Exception Exception) : RepositoryError(Exception);
 
 internal sealed record FindReadyTrackIdFailed(Exception Exception) : RepositoryError(Exception);
+
+internal sealed record FindTrackAlbumIdFailed(Exception Exception) : RepositoryError(Exception);
+
+internal sealed record FindTrackCodesFailed(Exception Exception) : RepositoryError(Exception);
+
+internal sealed record FindAlbumCodesFailed(Exception Exception) : RepositoryError(Exception);

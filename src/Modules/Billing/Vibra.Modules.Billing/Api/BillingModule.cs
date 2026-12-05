@@ -19,6 +19,10 @@ public static class BillingModule
         services.AddScoped<IPlanRepository, PlanRepository>();
         services.AddScoped<IPlanService, PlanService>();
         services.AddSingleton<IPlanErrorMapper, PlanErrorMapper>();
+        services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
+        services.AddScoped<IPurchaseRepository, PurchaseRepository>();
+        services.AddScoped<IEntitlementService, EntitlementService>();
+        services.AddSingleton<IEntitlementErrorMapper, EntitlementErrorMapper>();
 
         return services;
     }
