@@ -41,6 +41,7 @@ builder.Services.AddOpenApi(options =>
     {
         document.Info = new OpenApiInfo { Title = "Vibra API", Version = "0.1.0" };
         NullableReferences.Rewrite(document);
+        EnumTypes.Declare(document);
         return Task.CompletedTask;
     });
 });
