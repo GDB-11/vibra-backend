@@ -14,6 +14,7 @@ internal sealed class ArtistErrorMapper : IArtistErrorMapper
             CatalogModuleError.ArtistNotFound => Problems.Create(
                 StatusCodes.Status404NotFound, "artist-not-found", "Artista no encontrado", error.Message),
             CatalogModuleError.InvalidCursor => Problems.Validation([new FieldError("cursor", error.Message)]),
+            CatalogModuleError.UserNotFound => Problems.Unauthorized(),
             CatalogModuleError.DataAccess => Problems.Unexpected(),
             // Este controlador no los produce.
             CatalogModuleError.AlbumNotFound or CatalogModuleError.TrackNotFound =>

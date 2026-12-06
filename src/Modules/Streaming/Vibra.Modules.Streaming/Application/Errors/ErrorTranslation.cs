@@ -41,7 +41,7 @@ internal static class ErrorTranslation
             CatalogModuleError.DataAccess dataAccess => new StreamingModuleError.DataAccess(dataAccess.Exception),
             // La búsqueda de una pista no produce estos casos.
             CatalogModuleError.ArtistNotFound or CatalogModuleError.AlbumNotFound
-                or CatalogModuleError.InvalidCursor =>
+                or CatalogModuleError.InvalidCursor or CatalogModuleError.UserNotFound =>
                 Unexpected("Catalog", error.GetType()),
         };
 

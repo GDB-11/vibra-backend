@@ -32,6 +32,9 @@ public closed record CatalogModuleError : IModuleError
     /// <summary>El cursor está bien formado, pero no corresponde a ningún elemento de la lista.</summary>
     public sealed record InvalidCursor() : CatalogModuleError("El cursor no es válido.");
 
+    /// <summary>La cuenta de la sesión ya no existe.</summary>
+    public sealed record UserNotFound() : CatalogModuleError("La cuenta ya no existe.");
+
     /// <summary>Fallo de acceso a datos. La excepción solo se registra.</summary>
     public sealed record DataAccess(Exception Exception)
         : CatalogModuleError("No se pudo completar la operación.", Exception);

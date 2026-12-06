@@ -7,6 +7,7 @@ using Vibra.Modules.Billing.Application.Repositories;
 using Vibra.Modules.Billing.Application.Services;
 using Vibra.Modules.Billing.Infrastructure.Payments;
 using Vibra.Modules.Billing.Infrastructure.Repositories;
+using Vibra.Modules.Catalog.Application.Services;
 using Vibra.Shared.Api;
 using Vibra.Shared.Infrastructure.Migrations;
 
@@ -27,6 +28,7 @@ public static class BillingModule
         services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
         services.AddScoped<IPurchaseRepository, PurchaseRepository>();
         services.AddScoped<IEntitlementService, EntitlementService>();
+        services.AddScoped<ICatalogAccess, CatalogAccess>();
         services.AddSingleton<IEntitlementErrorMapper, EntitlementErrorMapper>();
 
         services.AddOptions<BillingSettings>().BindConfiguration(BillingSettings.Section);

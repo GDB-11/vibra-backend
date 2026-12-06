@@ -69,7 +69,8 @@ public sealed class ArtistsController : FunctionalController
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
     public Task<IActionResult> ListAlbums(
         Guid id, [FromQuery] int? limit, [FromQuery] string? cursor, CancellationToken cancellationToken) =>
-        ExecuteAsync(
-            () => _albums.ListByArtistAsync(id, PageRequest.Create(limit, cursor, CursorKind.Album), cancellationToken),
+        ExecuteAuthenticatedAsync(
+            userCode => _albums.ListByArtistAsync(
+                userCode, id, PageRequest.Create(limit, cursor, CursorKind.Album), cancellationToken),
             _errorMapper, nameof(ListAlbums));
 }

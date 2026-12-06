@@ -15,40 +15,49 @@ internal sealed class TrackService : ITrackService
     private readonly ITrackRepository _tracks;
     private readonly IAlbumRepository _albums;
     private readonly ICoverUrlBuilder _covers;
+    private readonly ICatalogAccess _access;
 
-    public TrackService(ITrackRepository tracks, IAlbumRepository albums, ICoverUrlBuilder covers)
+    public TrackService(
+        ITrackRepository tracks, IAlbumRepository albums, ICoverUrlBuilder covers, ICatalogAccess access)
     {
         _tracks = tracks;
         _albums = albums;
         _covers = covers;
+        _access = access;
     }
 
     public Task<Result<Page<TrackResponse>, CatalogModuleError>> ListAsync(
-        PageRequest page, CancellationToken cancellationToken) =>
+        Guid userCode, PageRequest page, CancellationToken cancellationToken) =>
         _tracks.ListAsync(page, cancellationToken)
             .MapErrorAsync(ToModuleError)
-            .MapAsync(tracks => ToPage(tracks, page));
+            .BindAsync(tracks => ToPageAsync(tracks, userCode, page, cancellationToken));
 
     public Task<Result<Page<TrackResponse>, CatalogModuleError>> ListByAlbumAsync(
-        Guid albumCode, PageRequest page, CancellationToken cancellationToken) =>
+        Guid userCode, Guid albumCode, PageRequest page, CancellationToken cancellationToken) =>
         _albums.FindAsync(albumCode, cancellationToken)
             .MapErrorAsync(ToModuleError)
             .EnsureNotNullAsync(new CatalogModuleError.AlbumNotFound())
             .BindAsync(_ => _tracks.ListByAlbumAsync(albumCode, page, cancellationToken)
                 .MapErrorAsync(ToModuleError))
-            .MapAsync(tracks => ToPage(tracks, page));
+            .BindAsync(tracks => ToPageAsync(tracks, userCode, page, cancellationToken));
 
     public Task<Result<TrackResponse, CatalogModuleError>> GetAsync(
-        Guid trackCode, CancellationToken cancellationToken) =>
+        Guid userCode, Guid trackCode, CancellationToken cancellationToken) =>
         _tracks.FindAsync(trackCode, cancellationToken)
             .MapErrorAsync(ToModuleError)
             .EnsureNotNullAsync(new CatalogModuleError.TrackNotFound())
-            .MapAsync(ToResponse);
+            .BindAsync(track => _access.GetAsync(userCode, cancellationToken)
+                .MapAsync(access => ToResponse(track, access)));
 
-    private Page<TrackResponse> ToPage(IReadOnlyList<Track> tracks, PageRequest page) =>
-        Page.From([.. tracks.Select(ToResponse)], page.Limit, CursorKind.Track, track => track.Id);
+    // Los derechos se leen una vez para toda la página: sin una consulta por pista.
+    private Task<Result<Page<TrackResponse>, CatalogModuleError>> ToPageAsync(
+        IReadOnlyList<Track> tracks, Guid userCode, PageRequest page, CancellationToken cancellationToken) =>
+        _access.GetAsync(userCode, cancellationToken)
+            .MapAsync(access => Page.From(
+                [.. tracks.Select(track => ToResponse(track, access))],
+                page.Limit, CursorKind.Track, track => track.Id));
 
-    private TrackResponse ToResponse(Track track) =>
+    private TrackResponse ToResponse(Track track, AccessSnapshot access) =>
         new(
             track.TrackCode,
             track.Title,
@@ -59,5 +68,6 @@ internal sealed class TrackService : ITrackService
             track.DurationMs,
             track.PriceCents,
             track.Currency,
-            track.StoreProductId);
+            track.StoreProductId,
+            access.IsTrackLocked(track.TrackCode, track.AlbumCode));
 }

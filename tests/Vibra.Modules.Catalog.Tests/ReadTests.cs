@@ -37,7 +37,8 @@ public sealed class ReadTests : IClassFixture<SampleCatalogFixture>
         var album = await _api.GetJsonAsync($"/v1/albums/{SampleCatalog.DoubleAlbum}");
 
         Assert.Equal(
-            ["id", "title", "artist", "releaseDate", "trackCount", "priceCents", "currency", "storeProductId", "cover"],
+            ["id", "title", "artist", "releaseDate", "trackCount", "priceCents", "currency", "storeProductId", "cover",
+             "isLocked"],
             Names(album));
         Assert.Equal("2022-03-01", album.GetProperty("releaseDate").GetString());
         Assert.Equal(SampleCatalog.Band, album.GetProperty("artist").GetProperty("id").GetGuid());
@@ -56,7 +57,7 @@ public sealed class ReadTests : IClassFixture<SampleCatalogFixture>
 
         Assert.Equal(
             ["id", "title", "album", "artists", "discNumber", "trackNumber", "durationMs", "priceCents",
-             "currency", "storeProductId"],
+             "currency", "storeProductId", "isLocked"],
             Names(track));
         Assert.Equal(SampleCatalog.DoubleAlbum, track.GetProperty("album").GetProperty("id").GetGuid());
         Assert.Equal(["Invitada", "Banda"], Texts(track.GetProperty("artists").EnumerateArray(), "name"));
