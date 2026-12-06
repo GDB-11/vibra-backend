@@ -112,9 +112,9 @@ public sealed class PurchaseListTests : IClassFixture<PostgresFixture>
         await using var api = await BillingApi.StartAsync(_postgres);
         var data = await SeedAsync(api);
         await data.PurchaseTrackAsync(FirstTrack);
-        api.Clock.Advance(TimeSpan.FromHours(1));
+        api.Clock.Advance(TimeSpan.FromMinutes(1));
         await data.PurchaseTrackAsync(SecondTrack);
-        api.Clock.Advance(TimeSpan.FromHours(1));
+        api.Clock.Advance(TimeSpan.FromMinutes(1));
         await data.PurchaseAlbumAsync(SecondAlbum);
 
         var items = (await GetAsync(api)).GetProperty("items").EnumerateArray().ToList();
