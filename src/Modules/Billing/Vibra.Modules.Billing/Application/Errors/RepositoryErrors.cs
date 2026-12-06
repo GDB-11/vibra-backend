@@ -9,6 +9,9 @@ internal sealed record IdempotencyKeyReused() : RepositoryError;
 /// <summary>El usuario ya compró ese elemento.</summary>
 internal sealed record PurchaseAlreadyExists() : RepositoryError;
 
+/// <summary>El cursor no corresponde a ninguna compra del usuario.</summary>
+internal sealed record UnknownPurchaseCursor() : RepositoryError;
+
 /// <summary>Fallo inesperado de la base de datos.</summary>
 internal closed record RepositoryFailure(Exception Cause) : RepositoryError;
 
@@ -17,6 +20,8 @@ internal sealed record ListPlansFailed(Exception Exception) : RepositoryFailure(
 internal sealed record FindSubscriptionFailed(Exception Exception) : RepositoryFailure(Exception);
 
 internal sealed record ListPurchasedItemsFailed(Exception Exception) : RepositoryFailure(Exception);
+
+internal sealed record ListPurchasesFailed(Exception Exception) : RepositoryFailure(Exception);
 
 internal sealed record CheckPurchaseFailed(Exception Exception) : RepositoryFailure(Exception);
 

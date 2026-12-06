@@ -30,6 +30,40 @@ internal sealed class CatalogCodeRepository : BaseDatabaseService, ICatalogCodeR
             exception => new FindAlbumCodesFailed(exception),
             cancellationToken);
 
+    public Task<Result<IReadOnlyDictionary<long, Guid>, RepositoryError>> MapTrackCodesAsync(
+        IReadOnlyCollection<long> trackIds, CancellationToken cancellationToken) =>
+        MapAsync(
+            CatalogCodeRepositorySql.TrackPairs,
+            trackIds,
+            exception => new MapTrackCodesFailed(exception),
+            cancellationToken);
+
+    public Task<Result<IReadOnlyDictionary<long, Guid>, RepositoryError>> MapAlbumCodesAsync(
+        IReadOnlyCollection<long> albumIds, CancellationToken cancellationToken) =>
+        MapAsync(
+            CatalogCodeRepositorySql.AlbumPairs,
+            albumIds,
+            exception => new MapAlbumCodesFailed(exception),
+            cancellationToken);
+
+    private Task<Result<IReadOnlyDictionary<long, Guid>, RepositoryError>> MapAsync(
+        string sql,
+        IReadOnlyCollection<long> ids,
+        Func<Exception, RepositoryError> errorFactory,
+        CancellationToken cancellationToken) =>
+        TryDbAsync(
+            async () =>
+            {
+                if (ids.Count == 0)
+                    return (IReadOnlyDictionary<long, Guid>)new Dictionary<long, Guid>();
+
+                var rows = await QueryAsync<CodeRow>(sql, new { Ids = ids.ToArray() }, cancellationToken);
+
+                return (IReadOnlyDictionary<long, Guid>)rows.ToDictionary(row => row.Id, row => row.Code);
+            },
+            errorFactory,
+            cancellationToken);
+
     private Task<Result<IReadOnlyList<Guid>, RepositoryError>> FindAsync(
         string sql,
         IReadOnlyCollection<long> ids,

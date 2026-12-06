@@ -66,6 +66,8 @@ internal sealed record TrackRow(
         };
 }
 
+internal sealed record CodeRow(long Id, Guid Code);
+
 internal sealed record TrackCreditRow(Guid TrackCode, Guid ArtistCode, string Name);
 
 internal sealed record CatalogProductRow(string Type, long ItemId, int PriceCents, string Currency)

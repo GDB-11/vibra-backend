@@ -34,6 +34,8 @@ public static class BillingModule
         services.AddScoped<ITransactionRepository, TransactionRepository>();
         services.AddScoped<IStoreKitService, StoreKitService>();
         services.AddSingleton<IStoreKitErrorMapper, StoreKitErrorMapper>();
+        services.AddScoped<IPurchaseService, PurchaseService>();
+        services.AddSingleton<IPurchaseErrorMapper, PurchaseErrorMapper>();
         services.AddScoped<ISubscriptionService, SubscriptionService>();
         services.AddSingleton<ISubscriptionErrorMapper, SubscriptionErrorMapper>();
         services.AddSingleton<IRequestValidator<StoreKitTransactionRequest>, StoreKitTransactionRequestValidator>();

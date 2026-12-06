@@ -16,4 +16,16 @@ public interface ICatalogCodeLookup
     /// <summary>Códigos públicos de esos álbumes. Omite los identificadores que no existen.</summary>
     Task<Result<IReadOnlyList<Guid>, CatalogModuleError>> FindAlbumCodesAsync(
         IReadOnlyCollection<long> albumIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Código público de cada pista, por su identificador interno. Omite los identificadores que no existen.
+    /// </summary>
+    Task<Result<IReadOnlyDictionary<long, Guid>, CatalogModuleError>> MapTrackCodesAsync(
+        IReadOnlyCollection<long> trackIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Código público de cada álbum, por su identificador interno. Omite los identificadores que no existen.
+    /// </summary>
+    Task<Result<IReadOnlyDictionary<long, Guid>, CatalogModuleError>> MapAlbumCodesAsync(
+        IReadOnlyCollection<long> albumIds, CancellationToken cancellationToken);
 }

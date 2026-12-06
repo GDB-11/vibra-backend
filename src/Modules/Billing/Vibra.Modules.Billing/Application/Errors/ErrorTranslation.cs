@@ -1,5 +1,6 @@
 using Vibra.Modules.Catalog.Application.Errors;
 using Vibra.Modules.Identity.Application.Errors;
+using Vibra.Shared.Domain;
 
 namespace Vibra.Modules.Billing.Application.Errors;
 
@@ -11,6 +12,7 @@ internal static class ErrorTranslation
         {
             IdempotencyKeyReused => new BillingModuleError.IdempotencyKeyReused(),
             PurchaseAlreadyExists => new BillingModuleError.DuplicatePurchase(),
+            UnknownPurchaseCursor => new BillingModuleError.Validation([new FieldError("cursor", "El cursor no es válido.")]),
             RepositoryFailure failure => new BillingModuleError.DataAccess(failure.Cause),
         };
 

@@ -23,4 +23,14 @@ internal sealed class CatalogCodeLookup : ICatalogCodeLookup
         IReadOnlyCollection<long> albumIds, CancellationToken cancellationToken) =>
         _codes.FindAlbumCodesAsync(albumIds, cancellationToken)
             .MapErrorAsync(ToModuleError);
+
+    public Task<Result<IReadOnlyDictionary<long, Guid>, CatalogModuleError>> MapTrackCodesAsync(
+        IReadOnlyCollection<long> trackIds, CancellationToken cancellationToken) =>
+        _codes.MapTrackCodesAsync(trackIds, cancellationToken)
+            .MapErrorAsync(ToModuleError);
+
+    public Task<Result<IReadOnlyDictionary<long, Guid>, CatalogModuleError>> MapAlbumCodesAsync(
+        IReadOnlyCollection<long> albumIds, CancellationToken cancellationToken) =>
+        _codes.MapAlbumCodesAsync(albumIds, cancellationToken)
+            .MapErrorAsync(ToModuleError);
 }

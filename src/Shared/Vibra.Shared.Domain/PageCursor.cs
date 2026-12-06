@@ -8,6 +8,7 @@ public enum CursorKind : byte
     Artist = 1,
     Album = 2,
     Track = 3,
+    Purchase = 4,
 }
 
 /// <summary>

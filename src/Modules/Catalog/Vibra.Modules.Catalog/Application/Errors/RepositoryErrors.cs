@@ -30,4 +30,8 @@ internal sealed record FindTrackCodesFailed(Exception Exception) : RepositoryErr
 
 internal sealed record FindAlbumCodesFailed(Exception Exception) : RepositoryError(Exception);
 
+internal sealed record MapTrackCodesFailed(Exception Exception) : RepositoryError(Exception);
+
+internal sealed record MapAlbumCodesFailed(Exception Exception) : RepositoryError(Exception);
+
 internal sealed record FindProductFailed(Exception Exception) : RepositoryError(Exception);

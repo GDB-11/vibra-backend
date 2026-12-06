@@ -35,6 +35,21 @@ internal sealed record PurchasedItemRow(long? TrackId, long? AlbumId)
     public PurchasedItem ToItem() => new(TrackId, AlbumId);
 }
 
+// Npgsql entrega timestamptz como DateTime en UTC.
+internal sealed record PurchaseRow(
+    Guid PurchaseCode, string ItemType, long? TrackId, long? AlbumId, int PriceCents, string Currency, DateTime PurchasedAt)
+{
+    public Purchase ToPurchase() =>
+        new(
+            PurchaseCode,
+            Enum.Parse<PurchaseItemType>(ItemType),
+            TrackId,
+            AlbumId,
+            PriceCents,
+            Currency,
+            new DateTimeOffset(PurchasedAt));
+}
+
 internal sealed record PaymentRow(
     long PaymentId, long UserId, string Kind, string? StoreTransactionId, int AmountCents, string Currency)
 {
