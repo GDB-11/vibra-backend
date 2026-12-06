@@ -329,7 +329,42 @@ Solo avanzan: volver a la imagen anterior no deshace el esquema, y no hay copia 
 
 Cada script se ejecuta en su propia transacción. Si falla el tercero de tres, los dos primeros quedan aplicados. Antes de integrar, prueba la migración sobre una base local con datos, no solo vacía.
 
-### Desplegar
+### Despliegue rápido
+
+Para una versión sin semillas nuevas ni cambios en `compose.yaml` o `k8s/` (si los hay, usa el procedimiento completo de abajo).
+
+1. `[PC]` Calcula la etiqueta y confirma en la pestaña **Actions** que el commit está en verde:
+
+   ```bash
+   echo "sha-$(git rev-parse --short=7 origin/main)"
+   ```
+
+2. Entra como `vibra`: `ssh vibra@<ip>`. El prompt debe empezar por `vibra@`. **No** uses `deploy` ni `su`: las imágenes y los contenedores son de `vibra`.
+3. `[vibra]` Despliega. Sustituye `sha-XXXXXXX` por la etiqueta real del paso 1; `sha-<7>` es un marcador y no se escribe tal cual.
+
+   ```bash
+   cd ~/vibra
+   df -h / && podman images
+   grep '^VIBRA_TAG=' .env                                  # apúntala: es tu vuelta atrás
+   sed -i 's/^VIBRA_TAG=.*/VIBRA_TAG=sha-XXXXXXX/' .env
+   grep '^VIBRA_TAG=' .env                                  # comprueba que quedó la etiqueta real
+   podman-compose pull && podman-compose down && podman-compose up -d
+   ```
+
+4. `[vibra]` Comprueba:
+
+   ```bash
+   podman ps
+   podman inspect -f '{{.ImageName}}' vibra-api             # la etiqueta nueva
+   podman logs --since 5m vibra-api                         # sin errores
+   curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: vibra-api.rxlink.xyz' http://localhost:5080/v1/me   # 401
+   ```
+
+5. Opcional: libera disco con `podman rmi ghcr.io/gdb-11/vibra-backend:<etiqueta-antigua>`. Conserva siempre la anterior hasta confirmar la nueva.
+
+Si algo falla, ver [Volver atrás](#volver-atrás).
+
+### Desplegar (procedimiento completo)
 
 1. Espera a que Actions esté en verde y copia la etiqueta. Si hay una [semilla](#semillas) nueva, cópiala `[PC]`: `scp ../vibra-db/seeds/<archivo>.sql vibra@<ip>:vibra/`
 2. Si cambió `compose.yaml`, cópialo `[PC]`: `scp deploy/compose.yaml vibra@<ip>:vibra/`
@@ -417,6 +452,8 @@ El dominio `rxlink.xyz` caduca en junio de 2027. Cambiarlo implica el DNS, `Allo
 | Síntoma | Causa probable |
 |---|---|
 | `Permission denied (publickey)` | SSH no está usando la [clave del servidor](#clave-ssh). No insistas: añade `-v` para ver qué claves ofrece |
+| `cd: ~/vibra: No such file or directory`, `podman images` vacío o `no container with name or ID "vibra-api"` | Estás como `deploy`; la aplicación es del usuario `vibra`. Entra con `ssh vibra@<ip>` |
+| La API no arranca tras cambiar la etiqueta | Se pegó el marcador `sha-<7>` en el `.env`. Revisa `grep '^VIBRA_TAG=' .env` |
 | `podman-compose pull` no encuentra la imagen | Actions no ha terminado o ha fallado, o la etiqueta está mal escrita |
 | Una semilla falla por clave duplicada | Ya estaba cargada; no hay que hacer nada |
 | `No such file or directory` al cargar una semilla | No se copió al servidor o no estás en `~/vibra` |
