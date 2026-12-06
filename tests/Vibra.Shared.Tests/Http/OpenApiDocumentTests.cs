@@ -44,6 +44,21 @@ public sealed class OpenApiDocumentTests : IClassFixture<ProbeApiFactory>
         Assert.False(HasNullOnlySchema(document));
     }
 
+    // Sin `type: string`, el generador de Swift entrega los enums como valores libres.
+    [Fact]
+    public async Task String_enums_declare_their_type()
+    {
+        using var client = _factory.CreateClient();
+
+        var document = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json")).RootElement;
+        var enums = document.GetProperty("components").GetProperty("schemas").EnumerateObject()
+            .Where(schema => schema.Value.TryGetProperty("enum", out _))
+            .ToList();
+
+        Assert.NotEmpty(enums);
+        Assert.All(enums, schema => Assert.Equal("string", schema.Value.GetProperty("type").GetString()));
+    }
+
     private static bool HasNullOnlySchema(JsonElement element) => element.ValueKind switch
     {
         JsonValueKind.Array => element.EnumerateArray().Any(HasNullOnlySchema),
