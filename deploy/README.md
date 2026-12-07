@@ -402,7 +402,11 @@ Están en `vibra-db/seeds/`. No son migraciones: ni la imagen las incluye ni la 
 |---|---|---|
 | `0001_the_new_abnormal.sql` | Álbum de demostración (sus audios deben estar en R2; ver la cabecera del archivo) | `catalog."Album"` tiene filas |
 | `0002_plans.sql` | Planes mensual y anual; sin ella, `/v1/plans` responde una lista vacía | `billing."Plan"` tiene filas |
-| `NNNN_previews.sql` | Vistas previas de 30 s; la genera `vibra-cdn-worker/scripts/vistas-previas.py`. Antes, sube los AAC a R2 y despliega el Worker | `streaming."AudioFile"` tiene filas `Preview` |
+| `0003_previews.sql` | Vistas previas de 30 s de The New Abnormal | Hay filas `Preview` de ese álbum |
+| `NNNN_<álbum>.sql` | Un álbum (artista, pistas y audios); lo genera `vibra-cdn-worker/scripts/nuevo-album.py` o `biblioteca.py`. Antes, sube el audio y las portadas a R2 | El título está en `catalog."Album"` |
+| `NNNN_previews.sql` | Vistas previas de 30 s de los álbumes nuevos; la genera `vibra-cdn-worker/scripts/vistas-previas.py`. Va **después** de las semillas de sus álbumes y de subir los AAC a R2 | Las pistas del álbum tienen fila `Preview` |
+
+El orden es el de los números. Una semilla de vistas previas necesita que sus pistas ya existan.
 
 `[vibra]` Comprueba antes de cargar:
 
@@ -419,6 +423,18 @@ podman exec -i vibra-postgres psql -U vibra -d VibraDB -v ON_ERROR_STOP=1 < <arc
 ```
 
 Cada semilla va en una transacción: si falla, no deja datos a medias.
+
+Para varias a la vez, en orden y parando en el primer error (el usuario y la base están fijos en `compose.yaml`: `vibra` y `VibraDB`; **no** hay variables `POSTGRES_USER` ni `POSTGRES_DB` en el `.env`):
+
+```bash
+cd ~/vibra
+for f in 0004_a_whiter_shade_of_pale 0005_magical_mystery_tour 0006_is_this_it 0007_previews; do
+  echo "== $f"
+  podman exec -i vibra-postgres psql -U vibra -d VibraDB -v ON_ERROR_STOP=1 < $f.sql || break
+done
+```
+
+Un `INSERT 0 0` en la primera orden de un álbum es normal si su artista ya existe: la semilla lo reutiliza por nombre. Tras cargar, los totales de la comprobación anterior deben coincidir con lo esperado (con los siete archivos actuales: 4 álbumes, 32 pistas y 32 vistas previas).
 
 ### Volver atrás
 
@@ -456,6 +472,7 @@ El dominio `rxlink.xyz` caduca en junio de 2027. Cambiarlo implica el DNS, `Allo
 | La API no arranca tras cambiar la etiqueta | Se pegó el marcador `sha-<7>` en el `.env`. Revisa `grep '^VIBRA_TAG=' .env` |
 | `podman-compose pull` no encuentra la imagen | Actions no ha terminado o ha fallado, o la etiqueta está mal escrita |
 | Una semilla falla por clave duplicada | Ya estaba cargada; no hay que hacer nada |
+| `role "root" does not exist` al cargar una semilla | Se usó `$POSTGRES_USER`, que no existe en el `.env` del servidor y queda vacío. Usa `-U vibra -d VibraDB` |
 | `No such file or directory` al cargar una semilla | No se copió al servidor o no estás en `~/vibra` |
 | `/v1/plans` devuelve `items` vacío | Falta cargar `0002_plans.sql` |
 | `sudo` pide contraseña | Estás como `vibra` o en tu equipo. Entra como `deploy` |
