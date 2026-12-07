@@ -39,8 +39,9 @@ public sealed class TracksController : FunctionalController
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
     public Task<IActionResult> List(
         [FromQuery] int? limit, [FromQuery] string? cursor, CancellationToken cancellationToken) =>
-        ExecuteAsync(
-            () => _tracks.ListAsync(PageRequest.Create(limit, cursor, CursorKind.Track), cancellationToken),
+        ExecuteAuthenticatedAsync(
+            userCode => _tracks.ListAsync(
+                userCode, PageRequest.Create(limit, cursor, CursorKind.Track), cancellationToken),
             _errorMapper, nameof(List));
 
     /// <summary>Devuelve una pista.</summary>
@@ -53,5 +54,6 @@ public sealed class TracksController : FunctionalController
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
     public Task<IActionResult> Get(Guid id, CancellationToken cancellationToken) =>
-        ExecuteAsync(() => _tracks.GetAsync(id, cancellationToken), _errorMapper, nameof(Get));
+        ExecuteAuthenticatedAsync(
+            userCode => _tracks.GetAsync(userCode, id, cancellationToken), _errorMapper, nameof(Get));
 }

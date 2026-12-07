@@ -42,8 +42,9 @@ public sealed class AlbumsController : FunctionalController
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
     public Task<IActionResult> List(
         [FromQuery] int? limit, [FromQuery] string? cursor, CancellationToken cancellationToken) =>
-        ExecuteAsync(
-            () => _albums.ListAsync(PageRequest.Create(limit, cursor, CursorKind.Album), cancellationToken),
+        ExecuteAuthenticatedAsync(
+            userCode => _albums.ListAsync(
+                userCode, PageRequest.Create(limit, cursor, CursorKind.Album), cancellationToken),
             _errorMapper, nameof(List));
 
     /// <summary>Devuelve un álbum.</summary>
@@ -56,7 +57,8 @@ public sealed class AlbumsController : FunctionalController
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
     public Task<IActionResult> Get(Guid id, CancellationToken cancellationToken) =>
-        ExecuteAsync(() => _albums.GetAsync(id, cancellationToken), _errorMapper, nameof(Get));
+        ExecuteAuthenticatedAsync(
+            userCode => _albums.GetAsync(userCode, id, cancellationToken), _errorMapper, nameof(Get));
 
     /// <summary>Lista las pistas de un álbum por disco y número.</summary>
     [HttpGet("{id:guid}/tracks", Name = "listAlbumTracks")]
@@ -69,7 +71,8 @@ public sealed class AlbumsController : FunctionalController
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
     public Task<IActionResult> ListTracks(
         Guid id, [FromQuery] int? limit, [FromQuery] string? cursor, CancellationToken cancellationToken) =>
-        ExecuteAsync(
-            () => _tracks.ListByAlbumAsync(id, PageRequest.Create(limit, cursor, CursorKind.Track), cancellationToken),
+        ExecuteAuthenticatedAsync(
+            userCode => _tracks.ListByAlbumAsync(
+                userCode, id, PageRequest.Create(limit, cursor, CursorKind.Track), cancellationToken),
             _errorMapper, nameof(ListTracks));
 }

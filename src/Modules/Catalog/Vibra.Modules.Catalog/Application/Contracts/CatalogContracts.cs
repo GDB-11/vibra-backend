@@ -16,7 +16,8 @@ public sealed record AlbumResponse(
     int PriceCents,
     string Currency,
     string? StoreProductId,
-    IReadOnlyList<CoverImage>? Cover);
+    IReadOnlyList<CoverImage>? Cover,
+    bool IsLocked);
 
 /// <summary>Álbum al que pertenece una pista.</summary>
 public sealed record TrackAlbum(Guid Id, string Title, IReadOnlyList<CoverImage>? Cover);
@@ -32,4 +33,5 @@ public sealed record TrackResponse(
     int DurationMs,
     int PriceCents,
     string Currency,
-    string? StoreProductId);
+    string? StoreProductId,
+    bool IsLocked);

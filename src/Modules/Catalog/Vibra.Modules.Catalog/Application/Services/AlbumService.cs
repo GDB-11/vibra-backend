@@ -15,40 +15,49 @@ internal sealed class AlbumService : IAlbumService
     private readonly IAlbumRepository _albums;
     private readonly IArtistRepository _artists;
     private readonly ICoverUrlBuilder _covers;
+    private readonly ICatalogAccess _access;
 
-    public AlbumService(IAlbumRepository albums, IArtistRepository artists, ICoverUrlBuilder covers)
+    public AlbumService(
+        IAlbumRepository albums, IArtistRepository artists, ICoverUrlBuilder covers, ICatalogAccess access)
     {
         _albums = albums;
         _artists = artists;
         _covers = covers;
+        _access = access;
     }
 
     public Task<Result<Page<AlbumResponse>, CatalogModuleError>> ListAsync(
-        PageRequest page, CancellationToken cancellationToken) =>
+        Guid userCode, PageRequest page, CancellationToken cancellationToken) =>
         _albums.ListAsync(page, cancellationToken)
             .MapErrorAsync(ToModuleError)
-            .MapAsync(albums => ToPage(albums, page));
+            .BindAsync(albums => ToPageAsync(albums, userCode, page, cancellationToken));
 
     public Task<Result<Page<AlbumResponse>, CatalogModuleError>> ListByArtistAsync(
-        Guid artistCode, PageRequest page, CancellationToken cancellationToken) =>
+        Guid userCode, Guid artistCode, PageRequest page, CancellationToken cancellationToken) =>
         _artists.FindAsync(artistCode, cancellationToken)
             .MapErrorAsync(ToModuleError)
             .EnsureNotNullAsync(new CatalogModuleError.ArtistNotFound())
             .BindAsync(_ => _albums.ListByArtistAsync(artistCode, page, cancellationToken)
                 .MapErrorAsync(ToModuleError))
-            .MapAsync(albums => ToPage(albums, page));
+            .BindAsync(albums => ToPageAsync(albums, userCode, page, cancellationToken));
 
     public Task<Result<AlbumResponse, CatalogModuleError>> GetAsync(
-        Guid albumCode, CancellationToken cancellationToken) =>
+        Guid userCode, Guid albumCode, CancellationToken cancellationToken) =>
         _albums.FindAsync(albumCode, cancellationToken)
             .MapErrorAsync(ToModuleError)
             .EnsureNotNullAsync(new CatalogModuleError.AlbumNotFound())
-            .MapAsync(ToResponse);
+            .BindAsync(album => _access.GetAsync(userCode, cancellationToken)
+                .MapAsync(access => ToResponse(album, access)));
 
-    private Page<AlbumResponse> ToPage(IReadOnlyList<Album> albums, PageRequest page) =>
-        Page.From([.. albums.Select(ToResponse)], page.Limit, CursorKind.Album, album => album.Id);
+    // Los derechos se leen una vez para toda la página: sin una consulta por álbum.
+    private Task<Result<Page<AlbumResponse>, CatalogModuleError>> ToPageAsync(
+        IReadOnlyList<Album> albums, Guid userCode, PageRequest page, CancellationToken cancellationToken) =>
+        _access.GetAsync(userCode, cancellationToken)
+            .MapAsync(access => Page.From(
+                [.. albums.Select(album => ToResponse(album, access))],
+                page.Limit, CursorKind.Album, album => album.Id));
 
-    private AlbumResponse ToResponse(Album album) =>
+    private AlbumResponse ToResponse(Album album, AccessSnapshot access) =>
         new(
             album.AlbumCode,
             album.Title,
@@ -58,5 +67,6 @@ internal sealed class AlbumService : IAlbumService
             album.PriceCents,
             album.Currency,
             album.StoreProductId,
-            _covers.Build(album.CoverKey));
+            _covers.Build(album.CoverKey),
+            access.IsAlbumLocked(album.AlbumCode));
 }
