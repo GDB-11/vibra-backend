@@ -29,6 +29,11 @@ public abstract class QueryRulesAttribute : Attribute, IResourceFilter
     /// <summary>Error del valor de un parámetro, o <c>null</c> si es válido.</summary>
     protected abstract string? Check(string name, string value);
 
+    /// <summary>
+    /// Errores que dependen de un parámetro ausente o de varios a la vez. Por defecto no hay ninguno.
+    /// </summary>
+    protected virtual IEnumerable<FieldError> CheckRequest(IQueryCollection query) => [];
+
     /// <summary>Indica si el parámetro está admitido. El nombre distingue mayúsculas.</summary>
     protected abstract bool IsAllowed(string name);
 
@@ -46,6 +51,8 @@ public abstract class QueryRulesAttribute : Attribute, IResourceFilter
                 errors.Add(new FieldError(field, message));
             }
         }
+
+        errors.AddRange(CheckRequest(query));
 
         return errors;
     }

@@ -57,4 +57,20 @@ internal static class TrackRepositorySql
         WHERE t."TrackCode" = ANY(@TrackCodes)
         ORDER BY ta."Position", ta."TrackArtistId"
         """;
+
+    public static readonly string SearchCursorExists =
+        $"""
+         SELECT EXISTS (SELECT 1 FROM catalog."Track" c
+                        WHERE c."TrackCode" = @After AND {SearchSql.Matches("c.\"Title\"")})
+         """;
+
+    public static readonly string Search = Select +
+        $"""
+           AND {SearchSql.Matches("t.\"Title\"")}
+           AND (@After::uuid IS NULL OR ({SearchSql.Rank("t.\"Title\"")}, t."Title", t."TrackCode") >
+                (SELECT {SearchSql.Rank("c.\"Title\"")}, c."Title", c."TrackCode"
+                 FROM catalog."Track" c WHERE c."TrackCode" = @After))
+         ORDER BY {SearchSql.Rank("t.\"Title\"")}, t."Title", t."TrackCode"
+         LIMIT @Take
+         """;
 }

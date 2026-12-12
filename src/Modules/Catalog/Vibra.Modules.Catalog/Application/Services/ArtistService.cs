@@ -3,7 +3,6 @@ using BindSharp.Extensions;
 using Vibra.Modules.Catalog.Application.Contracts;
 using Vibra.Modules.Catalog.Application.Errors;
 using Vibra.Modules.Catalog.Application.Repositories;
-using Vibra.Modules.Catalog.Application.Storage;
 using Vibra.Modules.Catalog.Domain;
 using Vibra.Shared.Domain;
 using static Vibra.Modules.Catalog.Application.Errors.RepositoryErrorTranslation;
@@ -13,13 +12,12 @@ namespace Vibra.Modules.Catalog.Application.Services;
 internal sealed class ArtistService : IArtistService
 {
     private readonly IArtistRepository _artists;
+    private readonly CatalogResponses _responses;
 
-    private readonly IImageUrlBuilder _images;
-
-    public ArtistService(IArtistRepository artists, IImageUrlBuilder images)
+    public ArtistService(IArtistRepository artists, CatalogResponses responses)
     {
         _artists = artists;
-        _images = images;
+        _responses = responses;
     }
 
     public Task<Result<Page<ArtistResponse>, CatalogModuleError>> ListAsync(
@@ -33,11 +31,8 @@ internal sealed class ArtistService : IArtistService
         _artists.FindAsync(artistCode, cancellationToken)
             .MapErrorAsync(ToModuleError)
             .EnsureNotNullAsync(new CatalogModuleError.ArtistNotFound())
-            .MapAsync(ToResponse);
+            .MapAsync(_responses.Artist);
 
     private Page<ArtistResponse> ToPage(IReadOnlyList<Artist> artists, PageRequest page) =>
-        Page.From([.. artists.Select(ToResponse)], page.Limit, CursorKind.Artist, artist => artist.Id);
-
-    private ArtistResponse ToResponse(Artist artist) =>
-        new(artist.ArtistCode, artist.Name, _images.Artist(artist.ImageKey));
+        Page.From([.. artists.Select(_responses.Artist)], page.Limit, CursorKind.Artist, artist => artist.Id);
 }

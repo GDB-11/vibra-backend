@@ -107,6 +107,8 @@ public sealed class QueryTests : IClassFixture<SampleCatalogFixture>
             paths.Add($"/v1/albums/{SampleCatalog.DoubleAlbum}");
             paths.Add($"/v1/tracks/{SampleCatalog.Opening}");
             paths.Add("/v1/tracks?limit=0");
+            paths.Add("/v1/search?q=banda");
+            paths.Add("/v1/search");
 
             return paths;
         }

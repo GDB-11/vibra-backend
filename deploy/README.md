@@ -346,10 +346,14 @@ Para una versión sin semillas nuevas ni cambios en `compose.yaml` o `k8s/` (si 
    cd ~/vibra
    df -h / && podman images
    grep '^VIBRA_TAG=' .env                                  # apúntala: es tu vuelta atrás
-   sed -i 's/^VIBRA_TAG=.*/VIBRA_TAG=sha-XXXXXXX/' .env
+   TAG=sha-XXXXXXX
+   podman pull ghcr.io/gdb-11/vibra-backend:$TAG \
+     && sed -i "s/^VIBRA_TAG=.*/VIBRA_TAG=$TAG/" .env \
+     && podman-compose down && podman-compose up -d
    grep '^VIBRA_TAG=' .env                                  # comprueba que quedó la etiqueta real
-   podman-compose pull && podman-compose down && podman-compose up -d
    ```
+
+   Si la descarga falla, no se toca el `.env` ni se para nada.
 
 4. `[vibra]` Comprueba:
 
@@ -375,11 +379,13 @@ Si algo falla, ver [Volver atrás](#volver-atrás).
    cd ~/vibra
    df -h / && podman images                                 # espacio libre e imágenes guardadas
    grep '^VIBRA_TAG=' .env                                  # apúntala: es tu vuelta atrás
-   sed -i 's/^VIBRA_TAG=.*/VIBRA_TAG=sha-<7>/' .env
-   podman-compose pull && podman-compose down && podman-compose up -d
+   TAG=sha-XXXXXXX           # sustituye por la etiqueta real
+   podman pull ghcr.io/gdb-11/vibra-backend:$TAG \
+     && sed -i "s/^VIBRA_TAG=.*/VIBRA_TAG=$TAG/" .env \
+     && podman-compose down && podman-compose up -d
    ```
 
-   Primero descarga, para que el corte sea corto y no pare nada si la etiqueta no existe. Si la descarga falla (etiqueta sin publicar o disco lleno), vuelve a poner la anterior en el `.env`. `down` (sin `-v`) quita los contenedores y conserva los datos.
+   Primero descarga la imagen, para que el corte sea corto. Si la descarga falla (etiqueta sin publicar o disco lleno), la orden termina ahí: el `.env` no cambia y la API sigue en marcha. No uses `podman-compose pull` para esto: no informa del fallo, así que se pararía la API sin tener la imagen nueva. `down` (sin `-v`) quita los contenedores y conserva los datos.
 
 5. `[vibra]` Comprueba:
 
@@ -471,7 +477,7 @@ El dominio `rxlink.xyz` caduca en junio de 2027. Cambiarlo implica el DNS, `Allo
 | `Permission denied (publickey)` | SSH no está usando la [clave del servidor](#clave-ssh). No insistas: añade `-v` para ver qué claves ofrece |
 | `cd: ~/vibra: No such file or directory`, `podman images` vacío o `no container with name or ID "vibra-api"` | Estás como `deploy`; la aplicación es del usuario `vibra`. Entra con `ssh vibra@<ip>` |
 | La API no arranca tras cambiar la etiqueta | Se pegó el marcador `sha-<7>` en el `.env`. Revisa `grep '^VIBRA_TAG=' .env` |
-| `podman-compose pull` no encuentra la imagen | Actions no ha terminado o ha fallado, o la etiqueta está mal escrita |
+| `podman pull` no encuentra la imagen (`manifest unknown`) | Actions no ha terminado o ha fallado, o la etiqueta está mal escrita |
 | Una semilla falla por clave duplicada | Ya estaba cargada; no hay que hacer nada |
 | `role "root" does not exist` al cargar una semilla | Se usó `$POSTGRES_USER`, que no existe en el `.env` del servidor y queda vacío. Usa `-U vibra -d VibraDB` |
 | `No such file or directory` al cargar una semilla | No se copió al servidor o no estás en `~/vibra` |

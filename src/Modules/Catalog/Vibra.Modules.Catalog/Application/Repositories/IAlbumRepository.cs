@@ -15,5 +15,9 @@ internal interface IAlbumRepository
     Task<Result<IReadOnlyList<Album>, RepositoryError>> ListByArtistAsync(
         Guid artistCode, PageRequest page, CancellationToken cancellationToken);
 
+    /// <summary>Álbumes que coinciden con el texto, por relevancia. Devuelve hasta <c>Limit + 1</c>.</summary>
+    Task<Result<IReadOnlyList<Album>, RepositoryError>> SearchAsync(
+        string query, PageRequest page, CancellationToken cancellationToken);
+
     Task<Result<Album?, RepositoryError>> FindAsync(Guid albumCode, CancellationToken cancellationToken);
 }

@@ -35,3 +35,9 @@ internal sealed record MapTrackCodesFailed(Exception Exception) : RepositoryErro
 internal sealed record MapAlbumCodesFailed(Exception Exception) : RepositoryError(Exception);
 
 internal sealed record FindProductFailed(Exception Exception) : RepositoryError(Exception);
+
+internal sealed record SearchArtistsFailed(Exception Exception) : RepositoryError(Exception);
+
+internal sealed record SearchAlbumsFailed(Exception Exception) : RepositoryError(Exception);
+
+internal sealed record SearchTracksFailed(Exception Exception) : RepositoryError(Exception);

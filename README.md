@@ -124,6 +124,19 @@ Todas las lecturas requieren sesión. Solo muestran las pistas `Ready`; un álbu
 - **ETag:** cada respuesta 200 lleva uno. Con `If-None-Match` coincidente, la API responde 304. Ahorra transferencia, no consultas a la base.
 - **Precios:** `priceCents`, `currency` y `storeProductId` (puede ser `null`).
 
+### Búsqueda
+
+`GET /v1/search?q=` (`search`) devuelve `{ "artists", "albums", "tracks" }`, cada grupo una página `{ items, nextCursor }` con los mismos elementos del catálogo, incluidos `isLocked` e imágenes. No distingue mayúsculas ni tildes (la `ñ` coincide con la `n`). Busca los artistas por nombre, y los álbumes y las pistas por título.
+
+| Parámetro | Regla |
+|---|---|
+| `q` | Obligatorio, de 2 a 100 caracteres sin contar los espacios de los extremos |
+| `limit` | Máximo por grupo: 1 a 20; 5 por defecto |
+| `type` | `artist`, `album` o `track`: busca solo ese grupo y deja los otros vacíos |
+| `cursor` | El `nextCursor` de un grupo; requiere su `type` |
+
+Primero van las coincidencias exactas, después las que empiezan por el texto y después el resto. Con dos caracteres, los índices de trigramas no ayudan y la consulta recorre la tabla: aceptable con el catálogo de la demo.
+
 ### Portadas e imágenes de artista
 
 `cover` es una lista de `{ width, url }` con la forma `{Images:BaseUrl}/covers/{CoverKey}/{width}.jpg`. Es `null` si el álbum no tiene portada o no está configurado `Images:BaseUrl`.

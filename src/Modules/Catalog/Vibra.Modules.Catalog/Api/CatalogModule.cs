@@ -30,15 +30,18 @@ public static class CatalogModule
         services.AddScoped<ICatalogCodeRepository, CatalogCodeRepository>();
         services.AddScoped<ICatalogProductRepository, CatalogProductRepository>();
         services.AddSingleton<IImageUrlBuilder, ImageUrlBuilder>();
+        services.AddSingleton<CatalogResponses>();
         services.AddScoped<IArtistService, ArtistService>();
         services.AddScoped<IAlbumService, AlbumService>();
         services.AddScoped<ITrackService, TrackService>();
+        services.AddScoped<ISearchService, SearchService>();
         services.AddScoped<ITrackLookup, TrackLookup>();
         services.AddScoped<ICatalogCodeLookup, CatalogCodeLookup>();
         services.AddScoped<ICatalogProductLookup, CatalogProductLookup>();
         services.AddSingleton<IArtistErrorMapper, ArtistErrorMapper>();
         services.AddSingleton<IAlbumErrorMapper, AlbumErrorMapper>();
         services.AddSingleton<ITrackErrorMapper, TrackErrorMapper>();
+        services.AddSingleton<ISearchErrorMapper, SearchErrorMapper>();
 
         return services;
     }

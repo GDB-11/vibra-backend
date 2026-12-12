@@ -43,4 +43,20 @@ internal static class AlbumRepositorySql
         """;
 
     public const string Find = Select + """  AND al."AlbumCode" = @AlbumCode""";
+
+    public static readonly string SearchCursorExists =
+        $"""
+         SELECT EXISTS (SELECT 1 FROM catalog."Album" c
+                        WHERE c."AlbumCode" = @After AND {SearchSql.Matches("c.\"Title\"")})
+         """;
+
+    public static readonly string Search = Select +
+        $"""
+           AND {SearchSql.Matches("al.\"Title\"")}
+           AND (@After::uuid IS NULL OR ({SearchSql.Rank("al.\"Title\"")}, al."Title", al."AlbumCode") >
+                (SELECT {SearchSql.Rank("c.\"Title\"")}, c."Title", c."AlbumCode"
+                 FROM catalog."Album" c WHERE c."AlbumCode" = @After))
+         ORDER BY {SearchSql.Rank("al.\"Title\"")}, al."Title", al."AlbumCode"
+         LIMIT @Take
+         """;
 }

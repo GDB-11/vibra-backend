@@ -19,22 +19,23 @@ internal sealed class ArtistRepository : BaseDatabaseService, IArtistRepository
 
     public Task<Result<IReadOnlyList<Artist>, RepositoryError>> ListAsync(
         PageRequest page, CancellationToken cancellationToken) =>
-        TryDbAsync(
-                async () =>
-                {
-                    if (page.After is not null
-                        && !await ExecuteScalarAsync<bool>(
-                            ArtistRepositorySql.CursorExists, new { page.After }, cancellationToken))
-                        return null;
+        PageAsync(
+            ArtistRepositorySql.CursorExists,
+            ArtistRepositorySql.List,
+            new { page.After, Take = page.Limit + 1 },
+            page.After,
+            exception => new ListArtistsFailed(exception),
+            cancellationToken);
 
-                    var rows = await QueryAsync<ArtistRow>(
-                        ArtistRepositorySql.List, new { page.After, Take = page.Limit + 1 }, cancellationToken);
-
-                    return (IReadOnlyList<Artist>?)[.. rows.Select(row => row.ToArtist())];
-                },
-                exception => (RepositoryError)new ListArtistsFailed(exception),
-                cancellationToken)
-            .EnsureNotNullAsync(new UnknownCursor());
+    public Task<Result<IReadOnlyList<Artist>, RepositoryError>> SearchAsync(
+        string query, PageRequest page, CancellationToken cancellationToken) =>
+        PageAsync(
+            ArtistRepositorySql.SearchCursorExists,
+            ArtistRepositorySql.Search,
+            new { Query = query, page.After, Take = page.Limit + 1 },
+            page.After,
+            exception => new SearchArtistsFailed(exception),
+            cancellationToken);
 
     public Task<Result<Artist?, RepositoryError>> FindAsync(Guid artistCode, CancellationToken cancellationToken) =>
         TryDbAsync(
@@ -43,4 +44,26 @@ internal sealed class ArtistRepository : BaseDatabaseService, IArtistRepository
                 exception => (RepositoryError)new FindArtistFailed(exception),
                 cancellationToken)
             .MapAsync(row => row?.ToArtist());
+
+    private Task<Result<IReadOnlyList<Artist>, RepositoryError>> PageAsync(
+        string cursorSql,
+        string listSql,
+        object parameters,
+        Guid? after,
+        Func<Exception, RepositoryError> errorFactory,
+        CancellationToken cancellationToken) =>
+        TryDbAsync(
+                async () =>
+                {
+                    if (after is not null
+                        && !await ExecuteScalarAsync<bool>(cursorSql, parameters, cancellationToken))
+                        return null;
+
+                    var rows = await QueryAsync<ArtistRow>(listSql, parameters, cancellationToken);
+
+                    return (IReadOnlyList<Artist>?)[.. rows.Select(row => row.ToArtist())];
+                },
+                errorFactory,
+                cancellationToken)
+            .EnsureNotNullAsync(new UnknownCursor());
 }

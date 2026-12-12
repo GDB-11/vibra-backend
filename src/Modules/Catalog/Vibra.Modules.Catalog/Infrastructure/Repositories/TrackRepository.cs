@@ -37,6 +37,16 @@ internal sealed class TrackRepository : BaseDatabaseService, ITrackRepository
             exception => new ListAlbumTracksFailed(exception),
             cancellationToken);
 
+    public Task<Result<IReadOnlyList<Track>, RepositoryError>> SearchAsync(
+        string query, PageRequest page, CancellationToken cancellationToken) =>
+        PageAsync(
+            TrackRepositorySql.SearchCursorExists,
+            TrackRepositorySql.Search,
+            new { Query = query, page.After, Take = page.Limit + 1 },
+            page.After,
+            exception => new SearchTracksFailed(exception),
+            cancellationToken);
+
     public Task<Result<Track?, RepositoryError>> FindAsync(Guid trackCode, CancellationToken cancellationToken) =>
         TryDbAsync(
             async () =>

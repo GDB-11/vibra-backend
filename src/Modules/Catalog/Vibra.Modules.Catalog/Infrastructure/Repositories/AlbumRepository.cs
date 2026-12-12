@@ -37,6 +37,16 @@ internal sealed class AlbumRepository : BaseDatabaseService, IAlbumRepository
             exception => new ListArtistAlbumsFailed(exception),
             cancellationToken);
 
+    public Task<Result<IReadOnlyList<Album>, RepositoryError>> SearchAsync(
+        string query, PageRequest page, CancellationToken cancellationToken) =>
+        PageAsync(
+            AlbumRepositorySql.SearchCursorExists,
+            AlbumRepositorySql.Search,
+            new { Query = query, page.After, Take = page.Limit + 1 },
+            page.After,
+            exception => new SearchAlbumsFailed(exception),
+            cancellationToken);
+
     public Task<Result<Album?, RepositoryError>> FindAsync(Guid albumCode, CancellationToken cancellationToken) =>
         TryDbAsync(
                 () => QuerySingleOrDefaultAsync<AlbumRow>(

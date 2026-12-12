@@ -38,6 +38,7 @@ public sealed class CachingAndCoverTests : IClassFixture<PostgresFixture>
             "/v1/artists", $"/v1/artists/{SampleCatalog.Band}", $"/v1/artists/{SampleCatalog.Band}/albums",
             "/v1/albums", $"/v1/albums/{SampleCatalog.DoubleAlbum}",
             $"/v1/albums/{SampleCatalog.DoubleAlbum}/tracks", "/v1/tracks", $"/v1/tracks/{SampleCatalog.Opening}",
+            "/v1/search?q=banda",
         ];
 
         foreach (var path in paths)

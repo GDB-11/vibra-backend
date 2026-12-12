@@ -15,6 +15,10 @@ internal interface ITrackRepository
     Task<Result<IReadOnlyList<Track>, RepositoryError>> ListByAlbumAsync(
         Guid albumCode, PageRequest page, CancellationToken cancellationToken);
 
+    /// <summary>Pistas que coinciden con el texto, por relevancia. Devuelve hasta <c>Limit + 1</c>.</summary>
+    Task<Result<IReadOnlyList<Track>, RepositoryError>> SearchAsync(
+        string query, PageRequest page, CancellationToken cancellationToken);
+
     Task<Result<Track?, RepositoryError>> FindAsync(Guid trackCode, CancellationToken cancellationToken);
 
     /// <summary>Identificador interno de una pista visible, o <c>null</c> si no existe o no está lista.</summary>

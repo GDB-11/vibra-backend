@@ -28,4 +28,20 @@ internal static class ArtistRepositorySql
         """;
 
     public const string Find = Select + """  AND a."ArtistCode" = @ArtistCode""";
+
+    public static readonly string SearchCursorExists =
+        $"""
+         SELECT EXISTS (SELECT 1 FROM catalog."Artist" c
+                        WHERE c."ArtistCode" = @After AND {SearchSql.Matches("c.\"Name\"")})
+         """;
+
+    public static readonly string Search = Select +
+        $"""
+           AND {SearchSql.Matches("a.\"Name\"")}
+           AND (@After::uuid IS NULL OR ({SearchSql.Rank("a.\"Name\"")}, a."Name", a."ArtistCode") >
+                (SELECT {SearchSql.Rank("c.\"Name\"")}, c."Name", c."ArtistCode"
+                 FROM catalog."Artist" c WHERE c."ArtistCode" = @After))
+         ORDER BY {SearchSql.Rank("a.\"Name\"")}, a."Name", a."ArtistCode"
+         LIMIT @Take
+         """;
 }
