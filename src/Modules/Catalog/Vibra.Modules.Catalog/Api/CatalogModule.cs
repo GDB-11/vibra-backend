@@ -29,7 +29,7 @@ public static class CatalogModule
         services.AddScoped<ITrackRepository, TrackRepository>();
         services.AddScoped<ICatalogCodeRepository, CatalogCodeRepository>();
         services.AddScoped<ICatalogProductRepository, CatalogProductRepository>();
-        services.AddSingleton<ICoverUrlBuilder, CoverUrlBuilder>();
+        services.AddSingleton<IImageUrlBuilder, ImageUrlBuilder>();
         services.AddScoped<IArtistService, ArtistService>();
         services.AddScoped<IAlbumService, AlbumService>();
         services.AddScoped<ITrackService, TrackService>();

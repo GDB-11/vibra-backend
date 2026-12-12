@@ -124,16 +124,18 @@ Todas las lecturas requieren sesión. Solo muestran las pistas `Ready`; un álbu
 - **ETag:** cada respuesta 200 lleva uno. Con `If-None-Match` coincidente, la API responde 304. Ahorra transferencia, no consultas a la base.
 - **Precios:** `priceCents`, `currency` y `storeProductId` (puede ser `null`).
 
-### Portadas
+### Portadas e imágenes de artista
 
 `cover` es una lista de `{ width, url }` con la forma `{Images:BaseUrl}/covers/{CoverKey}/{width}.jpg`. Es `null` si el álbum no tiene portada o no está configurado `Images:BaseUrl`.
+
+`image` sigue la misma forma con `{Images:BaseUrl}/artists/{ImageKey}/{width}.jpg`. Va en el artista dondequiera que aparezca (`/v1/artists`, `album.artist` y `track.artists`) y es `null` si el artista no tiene imagen o no está configurado `Images:BaseUrl`.
 
 | Opción | Valor |
 |---|---|
 | `Images:BaseUrl` | URL https pública de la CDN de `vibra-images`. Sin valor por defecto |
-| `Images:CoverWidths` | `300`, `600` y `800` por defecto |
+| `Images:CoverWidths` | `300`, `600` y `800` por defecto. Se usan en portadas y en imágenes de artista |
 
-**Limitación:** los anchos no se guardan por álbum, así que todas las portadas deben existir en los anchos configurados. La ingesta (Sprint 3) tendrá que resolver otros tamaños de origen.
+**Limitación:** los anchos no se guardan por álbum ni por artista, así que todas las imágenes deben existir en los anchos configurados. La ingesta (Sprint 3) tendrá que resolver otros tamaños de origen.
 
 ## Reproducción
 

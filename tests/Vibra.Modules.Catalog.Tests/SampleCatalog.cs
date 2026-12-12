@@ -2,7 +2,7 @@ namespace Vibra.Modules.Catalog.Tests;
 
 /// <summary>
 /// Datos de prueba. "Banda" tiene "Doble" (dos discos, 2022) y dos álbumes llamados "Eco" (2020 y 2021).
-/// "Invitada" solo aparece en un crédito. "Fantasma" no tiene nada visible.
+/// "Banda" tiene imagen; "Invitada" solo aparece en un crédito y no la tiene. "Fantasma" no tiene nada visible.
 /// </summary>
 internal static class SampleCatalog
 {
@@ -14,6 +14,7 @@ internal static class SampleCatalog
     public static readonly Guid SecondEcho = new("b0000000-0000-4000-8000-000000000003");
     public static readonly Guid HiddenAlbum = new("b0000000-0000-4000-8000-000000000004");
     public static readonly Guid CoverKey = new("c0000000-0000-4000-8000-000000000001");
+    public static readonly Guid ImageKey = new("e0000000-0000-4000-8000-000000000001");
     public static readonly Guid Opening = new("d0000000-0000-4000-8000-000000000001");
     public static readonly Guid PendingTrack = new("d0000000-0000-4000-8000-000000000004");
     public static readonly Guid FailedTrack = new("d0000000-0000-4000-8000-000000000007");
@@ -24,6 +25,9 @@ internal static class SampleCatalog
             ('a0000000-0000-4000-8000-000000000001', 'Banda'),
             ('a0000000-0000-4000-8000-000000000002', 'Invitada'),
             ('a0000000-0000-4000-8000-000000000003', 'Fantasma');
+
+        UPDATE catalog."Artist" SET "ImageKey" = 'e0000000-0000-4000-8000-000000000001'
+        WHERE "ArtistCode" = 'a0000000-0000-4000-8000-000000000001';
 
         INSERT INTO catalog."Album"
             ("AlbumCode", "ArtistId", "Title", "ReleaseDate", "CoverKey", "PriceCents", "Currency", "StoreProductId")

@@ -14,15 +14,15 @@ internal sealed class TrackService : ITrackService
 {
     private readonly ITrackRepository _tracks;
     private readonly IAlbumRepository _albums;
-    private readonly ICoverUrlBuilder _covers;
+    private readonly IImageUrlBuilder _images;
     private readonly ICatalogAccess _access;
 
     public TrackService(
-        ITrackRepository tracks, IAlbumRepository albums, ICoverUrlBuilder covers, ICatalogAccess access)
+        ITrackRepository tracks, IAlbumRepository albums, IImageUrlBuilder images, ICatalogAccess access)
     {
         _tracks = tracks;
         _albums = albums;
-        _covers = covers;
+        _images = images;
         _access = access;
     }
 
@@ -61,8 +61,11 @@ internal sealed class TrackService : ITrackService
         new(
             track.TrackCode,
             track.Title,
-            new TrackAlbum(track.AlbumCode, track.AlbumTitle, _covers.Build(track.CoverKey)),
-            [.. track.Artists.Select(artist => new ArtistResponse(artist.ArtistCode, artist.Name))],
+            new TrackAlbum(track.AlbumCode, track.AlbumTitle, _images.Cover(track.CoverKey)),
+            [
+                .. track.Artists.Select(artist =>
+                    new ArtistResponse(artist.ArtistCode, artist.Name, _images.Artist(artist.ImageKey))),
+            ],
             track.DiscNumber,
             track.TrackNumber,
             track.DurationMs,

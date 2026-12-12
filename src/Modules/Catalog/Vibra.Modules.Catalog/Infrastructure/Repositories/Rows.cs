@@ -3,9 +3,9 @@ using Vibra.Modules.Catalog.Domain;
 
 namespace Vibra.Modules.Catalog.Infrastructure.Repositories;
 
-internal sealed record ArtistRow(Guid ArtistCode, string Name)
+internal sealed record ArtistRow(Guid ArtistCode, string Name, Guid? ImageKey)
 {
-    public Artist ToArtist() => new() { ArtistCode = ArtistCode, Name = Name };
+    public Artist ToArtist() => new() { ArtistCode = ArtistCode, Name = Name, ImageKey = ImageKey };
 }
 
 internal sealed record AlbumRow(
@@ -13,6 +13,7 @@ internal sealed record AlbumRow(
     string Title,
     Guid ArtistCode,
     string ArtistName,
+    Guid? ArtistImageKey,
     DateOnly ReleaseDate,
     Guid? CoverKey,
     int TrackCount,
@@ -25,7 +26,7 @@ internal sealed record AlbumRow(
         {
             AlbumCode = AlbumCode,
             Title = Title,
-            Artist = new Artist { ArtistCode = ArtistCode, Name = ArtistName },
+            Artist = new Artist { ArtistCode = ArtistCode, Name = ArtistName, ImageKey = ArtistImageKey },
             ReleaseDate = ReleaseDate,
             CoverKey = CoverKey,
             TrackCount = TrackCount,
@@ -56,7 +57,11 @@ internal sealed record TrackRow(
             AlbumCode = AlbumCode,
             AlbumTitle = AlbumTitle,
             CoverKey = CoverKey,
-            Artists = [.. credits.Select(credit => new Artist { ArtistCode = credit.ArtistCode, Name = credit.Name })],
+            Artists =
+            [
+                .. credits.Select(credit =>
+                    new Artist { ArtistCode = credit.ArtistCode, Name = credit.Name, ImageKey = credit.ImageKey }),
+            ],
             DiscNumber = DiscNumber,
             TrackNumber = TrackNumber,
             DurationMs = DurationMs,
@@ -68,7 +73,7 @@ internal sealed record TrackRow(
 
 internal sealed record CodeRow(long Id, Guid Code);
 
-internal sealed record TrackCreditRow(Guid TrackCode, Guid ArtistCode, string Name);
+internal sealed record TrackCreditRow(Guid TrackCode, Guid ArtistCode, string Name, Guid? ImageKey);
 
 internal sealed record CatalogProductRow(string Type, long ItemId, int PriceCents, string Currency)
 {

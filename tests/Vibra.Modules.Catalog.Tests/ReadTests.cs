@@ -27,7 +27,9 @@ public sealed class ReadTests : IClassFixture<SampleCatalogFixture>
     {
         var artist = await _api.GetJsonAsync($"/v1/artists/{SampleCatalog.Band}");
 
-        Assert.Equal(["id", "name"], Names(artist));
+        Assert.Equal(["id", "name", "image"], Names(artist));
+        // Sin Images:BaseUrl no hay imagen, aunque el artista tenga ImageKey.
+        Assert.Equal(JsonValueKind.Null, artist.GetProperty("image").ValueKind);
         Assert.Equal(SampleCatalog.Band, artist.GetProperty("id").GetGuid());
     }
 

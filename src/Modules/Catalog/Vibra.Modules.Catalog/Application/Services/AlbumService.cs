@@ -14,15 +14,15 @@ internal sealed class AlbumService : IAlbumService
 {
     private readonly IAlbumRepository _albums;
     private readonly IArtistRepository _artists;
-    private readonly ICoverUrlBuilder _covers;
+    private readonly IImageUrlBuilder _images;
     private readonly ICatalogAccess _access;
 
     public AlbumService(
-        IAlbumRepository albums, IArtistRepository artists, ICoverUrlBuilder covers, ICatalogAccess access)
+        IAlbumRepository albums, IArtistRepository artists, IImageUrlBuilder images, ICatalogAccess access)
     {
         _albums = albums;
         _artists = artists;
-        _covers = covers;
+        _images = images;
         _access = access;
     }
 
@@ -61,12 +61,12 @@ internal sealed class AlbumService : IAlbumService
         new(
             album.AlbumCode,
             album.Title,
-            new ArtistResponse(album.Artist.ArtistCode, album.Artist.Name),
+            new ArtistResponse(album.Artist.ArtistCode, album.Artist.Name, _images.Artist(album.Artist.ImageKey)),
             album.ReleaseDate,
             album.TrackCount,
             album.PriceCents,
             album.Currency,
             album.StoreProductId,
-            _covers.Build(album.CoverKey),
+            _images.Cover(album.CoverKey),
             access.IsAlbumLocked(album.AlbumCode));
 }

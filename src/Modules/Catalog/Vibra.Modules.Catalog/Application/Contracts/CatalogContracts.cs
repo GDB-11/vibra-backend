@@ -1,9 +1,9 @@
 namespace Vibra.Modules.Catalog.Application.Contracts;
 
 /// <summary>Artista.</summary>
-public sealed record ArtistResponse(Guid Id, string Name);
+public sealed record ArtistResponse(Guid Id, string Name, IReadOnlyList<CoverImage>? Image);
 
-/// <summary>Portada en un ancho concreto, en píxeles.</summary>
+/// <summary>Imagen (portada o foto de artista) en un ancho concreto, en píxeles.</summary>
 public sealed record CoverImage(int Width, Uri Url);
 
 /// <summary>Álbum. El precio va en centavos con su código de moneda ISO 4217.</summary>

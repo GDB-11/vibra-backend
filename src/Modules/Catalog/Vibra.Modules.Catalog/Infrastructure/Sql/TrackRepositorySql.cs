@@ -50,7 +50,7 @@ internal static class TrackRepositorySql
 
     public const string Credits =
         """
-        SELECT t."TrackCode", ar."ArtistCode", ar."Name"
+        SELECT t."TrackCode", ar."ArtistCode", ar."Name", ar."ImageKey"
         FROM catalog."TrackArtist" ta
         JOIN catalog."Track" t ON t."TrackId" = ta."TrackId"
         JOIN catalog."Artist" ar ON ar."ArtistId" = ta."ArtistId"

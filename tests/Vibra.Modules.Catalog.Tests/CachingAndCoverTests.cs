@@ -169,6 +169,9 @@ public sealed class CachingAndCoverTests : IClassFixture<PostgresFixture>
         var album = await api.GetJsonAsync($"/v1/albums/{SampleCatalog.DoubleAlbum}");
 
         Assert.Equal([$"128 https://cdn.example.com/covers/{SampleCatalog.CoverKey}/128.jpg"], Covers(album));
+        Assert.Equal(
+            [$"128 https://cdn.example.com/artists/{SampleCatalog.ImageKey}/128.jpg"],
+            Images(album.GetProperty("artist"), "image"));
     }
 
     [Theory]
@@ -180,9 +183,39 @@ public sealed class CachingAndCoverTests : IClassFixture<PostgresFixture>
         await Assert.ThrowsAnyAsync<Exception>(
             () => CatalogApi.StartAsync(_postgres, new Dictionary<string, string> { [key] = value }));
 
-    private static string[] Covers(JsonElement owner) =>
+    [Fact]
+    public async Task Artist_images_are_built_from_the_configured_cdn_wherever_an_artist_appears()
+    {
+        await using var api = await StartAsync(
+            new Dictionary<string, string> { ["Images:BaseUrl"] = "https://cdn.example.com/" });
+
+        var artists = await api.WalkAsync("/v1/artists", 50);
+        var band = await api.GetJsonAsync($"/v1/artists/{SampleCatalog.Band}");
+        var guest = await api.GetJsonAsync($"/v1/artists/{SampleCatalog.Guest}");
+        var album = await api.GetJsonAsync($"/v1/albums/{SampleCatalog.DoubleAlbum}");
+        var track = await api.GetJsonAsync($"/v1/tracks/{SampleCatalog.Opening}");
+
+        string[] expected =
+        [
+            .. new[] { 300, 600, 800 }.Select(width =>
+                $"{width} https://cdn.example.com/artists/{SampleCatalog.ImageKey}/{width}.jpg"),
+        ];
+
+        Assert.Equal(expected, Images(artists[0], "image"));
+        Assert.Equal(expected, Images(band, "image"));
+        Assert.Equal(expected, Images(album.GetProperty("artist"), "image"));
+        // En "Apertura" la invitada (sin imagen) va primero.
+        Assert.Equal(JsonValueKind.Null, track.GetProperty("artists")[0].GetProperty("image").ValueKind);
+        Assert.Equal(expected, Images(track.GetProperty("artists")[1], "image"));
+        Assert.Equal(JsonValueKind.Null, artists[1].GetProperty("image").ValueKind);
+        Assert.Equal(JsonValueKind.Null, guest.GetProperty("image").ValueKind);
+    }
+
+    private static string[] Covers(JsonElement owner) => Images(owner, "cover");
+
+    private static string[] Images(JsonElement owner, string property) =>
     [
-        .. owner.GetProperty("cover").EnumerateArray().Select(image =>
+        .. owner.GetProperty(property).EnumerateArray().Select(image =>
             $"{image.GetProperty("width").GetInt32()} {image.GetProperty("url").GetString()}"),
     ];
 }

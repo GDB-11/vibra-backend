@@ -5,7 +5,7 @@ internal static class ArtistRepositorySql
     // Visible: tiene un álbum con alguna pista Ready, o un crédito en una pista Ready.
     private const string Select =
         """
-        SELECT a."ArtistCode", a."Name"
+        SELECT a."ArtistCode", a."Name", a."ImageKey"
         FROM catalog."Artist" a
         WHERE (EXISTS (SELECT 1 FROM catalog."Album" al
                        JOIN catalog."Track" t ON t."AlbumId" = al."AlbumId"

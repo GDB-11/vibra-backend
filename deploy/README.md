@@ -403,6 +403,7 @@ Están en `vibra-db/seeds/`. No son migraciones: ni la imagen las incluye ni la 
 | `0001_the_new_abnormal.sql` | Álbum de demostración (sus audios deben estar en R2; ver la cabecera del archivo) | `catalog."Album"` tiene filas |
 | `0002_plans.sql` | Planes mensual y anual; sin ella, `/v1/plans` responde una lista vacía | `billing."Plan"` tiene filas |
 | `0003_previews.sql` | Vistas previas de 30 s de The New Abnormal | Hay filas `Preview` de ese álbum |
+| `0008_artist_images.sql` | Imágenes de The Strokes, The Beatles y Procol Harum. Necesita la versión de la API con `catalog."Artist"."ImageKey"` y las semillas `0001`, `0004` y `0005`; antes, sube las imágenes a R2 | Algún `catalog."Artist"` tiene `ImageKey` |
 | `NNNN_<álbum>.sql` | Un álbum (artista, pistas y audios); lo genera `vibra-cdn-worker/scripts/nuevo-album.py` o `biblioteca.py`. Antes, sube el audio y las portadas a R2 | El título está en `catalog."Album"` |
 | `NNNN_previews.sql` | Vistas previas de 30 s de los álbumes nuevos; la genera `vibra-cdn-worker/scripts/vistas-previas.py`. Va **después** de las semillas de sus álbumes y de subir los AAC a R2 | Las pistas del álbum tienen fila `Preview` |
 
