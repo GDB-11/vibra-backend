@@ -27,6 +27,16 @@ internal sealed class AlbumRepository : BaseDatabaseService, IAlbumRepository
             exception => new ListAlbumsFailed(exception),
             cancellationToken);
 
+    public Task<Result<IReadOnlyList<Album>, RepositoryError>> ListNewReleasesAsync(
+        PageRequest page, CancellationToken cancellationToken) =>
+        PageAsync(
+            AlbumRepositorySql.CursorExists,
+            AlbumRepositorySql.ListNewReleases,
+            new { page.After, Take = page.Limit + 1 },
+            page.After,
+            exception => new ListNewReleasesFailed(exception),
+            cancellationToken);
+
     public Task<Result<IReadOnlyList<Album>, RepositoryError>> ListByArtistAsync(
         Guid artistCode, PageRequest page, CancellationToken cancellationToken) =>
         PageAsync(

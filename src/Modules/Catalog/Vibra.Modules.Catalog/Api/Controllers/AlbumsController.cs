@@ -47,6 +47,21 @@ public sealed class AlbumsController : FunctionalController
                 userCode, PageRequest.Create(limit, cursor, CursorKind.Album), cancellationToken),
             _errorMapper, nameof(List));
 
+    /// <summary>Lista los álbumes por fecha de salida, del más reciente al más antiguo.</summary>
+    [HttpGet("new-releases", Name = "listNewReleases")]
+    [PagedQuery(CursorKind.Album)]
+    [ProducesResponseType<Page<AlbumResponse>>(StatusCodes.Status200OK, "application/json")]
+    [ProducesResponseType(StatusCodes.Status304NotModified)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    public Task<IActionResult> ListNewReleases(
+        [FromQuery] int? limit, [FromQuery] string? cursor, CancellationToken cancellationToken) =>
+        ExecuteAuthenticatedAsync(
+            userCode => _albums.ListNewReleasesAsync(
+                userCode, PageRequest.Create(limit, cursor, CursorKind.Album), cancellationToken),
+            _errorMapper, nameof(ListNewReleases));
+
     /// <summary>Devuelve un álbum.</summary>
     [HttpGet("{id:guid}", Name = "getAlbum")]
     [NoQuery]

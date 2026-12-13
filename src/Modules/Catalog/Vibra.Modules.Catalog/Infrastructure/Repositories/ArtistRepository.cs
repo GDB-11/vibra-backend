@@ -27,6 +27,16 @@ internal sealed class ArtistRepository : BaseDatabaseService, IArtistRepository
             exception => new ListArtistsFailed(exception),
             cancellationToken);
 
+    public Task<Result<IReadOnlyList<Artist>, RepositoryError>> ListFeaturedAsync(
+        PageRequest page, CancellationToken cancellationToken) =>
+        PageAsync(
+            ArtistRepositorySql.FeaturedCursorExists,
+            ArtistRepositorySql.ListFeatured,
+            new { page.After, Take = page.Limit + 1 },
+            page.After,
+            exception => new ListFeaturedArtistsFailed(exception),
+            cancellationToken);
+
     public Task<Result<IReadOnlyList<Artist>, RepositoryError>> SearchAsync(
         string query, PageRequest page, CancellationToken cancellationToken) =>
         PageAsync(

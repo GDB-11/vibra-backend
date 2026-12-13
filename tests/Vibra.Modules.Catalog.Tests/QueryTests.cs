@@ -28,6 +28,8 @@ public sealed class QueryTests : IClassFixture<SampleCatalogFixture>
         "/v1/artists",
         $"/v1/artists/{SampleCatalog.Band}/albums",
         "/v1/albums",
+        "/v1/albums/new-releases",
+        "/v1/artists/featured",
         $"/v1/albums/{SampleCatalog.DoubleAlbum}/tracks",
         "/v1/tracks",
     };

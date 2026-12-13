@@ -11,6 +11,10 @@ internal interface IAlbumRepository
     Task<Result<IReadOnlyList<Album>, RepositoryError>> ListAsync(
         PageRequest page, CancellationToken cancellationToken);
 
+    /// <summary>Álbumes visibles del más reciente al más antiguo. Devuelve hasta <c>Limit + 1</c>.</summary>
+    Task<Result<IReadOnlyList<Album>, RepositoryError>> ListNewReleasesAsync(
+        PageRequest page, CancellationToken cancellationToken);
+
     /// <summary>Álbumes de un artista principal por fecha de salida. Devuelve hasta <c>Limit + 1</c>.</summary>
     Task<Result<IReadOnlyList<Album>, RepositoryError>> ListByArtistAsync(
         Guid artistCode, PageRequest page, CancellationToken cancellationToken);

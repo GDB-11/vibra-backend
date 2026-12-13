@@ -33,6 +33,14 @@ internal static class AlbumRepositorySql
         LIMIT @Take
         """;
 
+    public const string ListNewReleases = Select +
+        """
+          AND (@After::uuid IS NULL OR (al."ReleaseDate", al."AlbumCode") <
+               (SELECT c."ReleaseDate", c."AlbumCode" FROM catalog."Album" c WHERE c."AlbumCode" = @After))
+        ORDER BY al."ReleaseDate" DESC, al."AlbumCode" DESC
+        LIMIT @Take
+        """;
+
     public const string ListByArtist = Select +
         """
           AND ar."ArtistCode" = @ArtistCode
