@@ -46,6 +46,21 @@ public sealed class ArtistsController : FunctionalController
             () => _artists.ListAsync(PageRequest.Create(limit, cursor, CursorKind.Artist), cancellationToken),
             _errorMapper, nameof(List));
 
+    /// <summary>Lista los artistas destacados: primero los de lanzamientos más recientes.</summary>
+    [HttpGet("featured", Name = "listFeaturedArtists")]
+    [PagedQuery(CursorKind.Artist)]
+    [ProducesResponseType<Page<ArtistResponse>>(StatusCodes.Status200OK, "application/json")]
+    [ProducesResponseType(StatusCodes.Status304NotModified)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    public Task<IActionResult> ListFeatured(
+        [FromQuery] int? limit, [FromQuery] string? cursor, CancellationToken cancellationToken) =>
+        ExecuteAsync(
+            () => _artists.ListFeaturedAsync(
+                PageRequest.Create(limit, cursor, CursorKind.Artist), cancellationToken),
+            _errorMapper, nameof(ListFeatured));
+
     /// <summary>Devuelve un artista.</summary>
     [HttpGet("{id:guid}", Name = "getArtist")]
     [NoQuery]

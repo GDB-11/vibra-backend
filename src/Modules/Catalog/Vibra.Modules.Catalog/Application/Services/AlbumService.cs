@@ -31,6 +31,12 @@ internal sealed class AlbumService : IAlbumService
             .MapErrorAsync(ToModuleError)
             .BindAsync(albums => ToPageAsync(albums, userCode, page, cancellationToken));
 
+    public Task<Result<Page<AlbumResponse>, CatalogModuleError>> ListNewReleasesAsync(
+        Guid userCode, PageRequest page, CancellationToken cancellationToken) =>
+        _albums.ListNewReleasesAsync(page, cancellationToken)
+            .MapErrorAsync(ToModuleError)
+            .BindAsync(albums => ToPageAsync(albums, userCode, page, cancellationToken));
+
     public Task<Result<Page<AlbumResponse>, CatalogModuleError>> ListByArtistAsync(
         Guid userCode, Guid artistCode, PageRequest page, CancellationToken cancellationToken) =>
         _artists.FindAsync(artistCode, cancellationToken)

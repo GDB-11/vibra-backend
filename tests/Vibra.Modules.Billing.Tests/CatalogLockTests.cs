@@ -71,6 +71,7 @@ public sealed class CatalogLockTests : IClassFixture<PostgresFixture>
         var albumTracks = await LocksAsync(api.Client, $"/v1/albums/{FirstAlbum}/tracks");
         var otherAlbumTracks = await LocksAsync(api.Client, $"/v1/albums/{SecondAlbum}/tracks");
         var artistAlbums = await LocksAsync(api.Client, $"/v1/artists/{Band}/albums");
+        var newReleases = await LocksAsync(api.Client, "/v1/albums/new-releases");
 
         Assert.False(albums[FirstAlbum]);
         Assert.True(albums[SecondAlbum]);
@@ -81,6 +82,8 @@ public sealed class CatalogLockTests : IClassFixture<PostgresFixture>
         Assert.All(otherAlbumTracks.Values, locked => Assert.True(locked));
         Assert.False(artistAlbums[FirstAlbum]);
         Assert.True(artistAlbums[SecondAlbum]);
+        Assert.False(newReleases[FirstAlbum]);
+        Assert.True(newReleases[SecondAlbum]);
         // Un álbum que gana pistas después las incluye (decisión 009).
         await data.AddTrackAsync(new Guid("d0000000-0000-4000-8000-000000000009"), FirstAlbum, 3);
         Assert.All((await LocksAsync(api.Client, $"/v1/albums/{FirstAlbum}/tracks")).Values, locked => Assert.False(locked));

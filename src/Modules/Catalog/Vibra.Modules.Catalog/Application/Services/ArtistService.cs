@@ -26,6 +26,12 @@ internal sealed class ArtistService : IArtistService
             .MapErrorAsync(ToModuleError)
             .MapAsync(artists => ToPage(artists, page));
 
+    public Task<Result<Page<ArtistResponse>, CatalogModuleError>> ListFeaturedAsync(
+        PageRequest page, CancellationToken cancellationToken) =>
+        _artists.ListFeaturedAsync(page, cancellationToken)
+            .MapErrorAsync(ToModuleError)
+            .MapAsync(artists => ToPage(artists, page));
+
     public Task<Result<ArtistResponse, CatalogModuleError>> GetAsync(
         Guid artistCode, CancellationToken cancellationToken) =>
         _artists.FindAsync(artistCode, cancellationToken)

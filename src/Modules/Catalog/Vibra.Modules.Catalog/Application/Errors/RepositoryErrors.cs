@@ -8,9 +8,13 @@ internal sealed record UnknownCursor() : RepositoryError((Exception?)null);
 
 internal sealed record ListArtistsFailed(Exception Exception) : RepositoryError(Exception);
 
+internal sealed record ListFeaturedArtistsFailed(Exception Exception) : RepositoryError(Exception);
+
 internal sealed record FindArtistFailed(Exception Exception) : RepositoryError(Exception);
 
 internal sealed record ListAlbumsFailed(Exception Exception) : RepositoryError(Exception);
+
+internal sealed record ListNewReleasesFailed(Exception Exception) : RepositoryError(Exception);
 
 internal sealed record ListArtistAlbumsFailed(Exception Exception) : RepositoryError(Exception);
 
