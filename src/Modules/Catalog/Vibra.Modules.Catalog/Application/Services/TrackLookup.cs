@@ -22,6 +22,14 @@ internal sealed class TrackLookup : ITrackLookup
                 ? Result<long, CatalogModuleError>.Success(id)
                 : new CatalogModuleError.TrackNotFound());
 
+    public Task<Result<long, CatalogModuleError>> FindTrackIdAsync(
+        Guid trackCode, CancellationToken cancellationToken) =>
+        _tracks.FindTrackIdAsync(trackCode, cancellationToken)
+            .MapErrorAsync(ToModuleError)
+            .BindAsync(trackId => trackId is { } id
+                ? Result<long, CatalogModuleError>.Success(id)
+                : new CatalogModuleError.TrackNotFound());
+
     public Task<Result<long, CatalogModuleError>> FindAlbumIdAsync(
         long trackId, CancellationToken cancellationToken) =>
         _tracks.FindAlbumIdAsync(trackId, cancellationToken)

@@ -36,6 +36,7 @@ public static class CatalogModule
         services.AddScoped<ITrackService, TrackService>();
         services.AddScoped<ISearchService, SearchService>();
         services.AddScoped<ITrackLookup, TrackLookup>();
+        services.AddScoped<ITrackDirectory, TrackDirectory>();
         services.AddScoped<ICatalogCodeLookup, CatalogCodeLookup>();
         services.AddScoped<ICatalogProductLookup, CatalogProductLookup>();
         services.AddSingleton<IArtistErrorMapper, ArtistErrorMapper>();

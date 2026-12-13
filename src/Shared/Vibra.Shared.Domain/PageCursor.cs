@@ -9,6 +9,10 @@ public enum CursorKind : byte
     Album = 2,
     Track = 3,
     Purchase = 4,
+    Playlist = 5,
+    PlaylistTrack = 6,
+    TrackLike = 7,
+    PlayEvent = 8,
 }
 
 /// <summary>
