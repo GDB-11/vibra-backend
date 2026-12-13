@@ -22,6 +22,8 @@
     <Project Path="tests/Vibra.Modules.Billing.Tests/Vibra.Modules.Billing.Tests.csproj" />
     <Project Path="tests/Vibra.Modules.Catalog.Tests/Vibra.Modules.Catalog.Tests.csproj" />
     <Project Path="tests/Vibra.Modules.Streaming.Tests/Vibra.Modules.Streaming.Tests.csproj" />
+    <Project Path="tests/Vibra.Modules.History.Tests/Vibra.Modules.History.Tests.csproj" />
+    <Project Path="tests/Vibra.Modules.Library.Tests/Vibra.Modules.Library.Tests.csproj" />
     <Project Path="tests/Vibra.Modules.Identity.Tests/Vibra.Modules.Identity.Tests.csproj" />
     <Project Path="tests/Vibra.Shared.Tests/Vibra.Shared.Tests.csproj" />
   </Folder>

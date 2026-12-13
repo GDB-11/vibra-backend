@@ -47,6 +47,22 @@ internal sealed class TrackRepository : BaseDatabaseService, ITrackRepository
             exception => new SearchTracksFailed(exception),
             cancellationToken);
 
+    public Task<Result<IReadOnlyList<Track>, RepositoryError>> ListByCodesAsync(
+        IReadOnlyCollection<Guid> trackCodes, CancellationToken cancellationToken) =>
+        TryDbAsync(
+            async () =>
+            {
+                if (trackCodes.Count == 0)
+                    return [];
+
+                var rows = await QueryAsync<TrackRow>(
+                    TrackRepositorySql.ListByCodes, new { TrackCodes = trackCodes.ToArray() }, cancellationToken);
+
+                return await WithCreditsAsync(rows, cancellationToken);
+            },
+            exception => (RepositoryError)new ListTracksByCodeFailed(exception),
+            cancellationToken);
+
     public Task<Result<Track?, RepositoryError>> FindAsync(Guid trackCode, CancellationToken cancellationToken) =>
         TryDbAsync(
             async () =>
@@ -65,6 +81,14 @@ internal sealed class TrackRepository : BaseDatabaseService, ITrackRepository
             async () => await QuerySingleOrDefaultAsync<long?>(
                 TrackRepositorySql.FindReadyTrackId, new { TrackCode = trackCode }, cancellationToken),
             exception => (RepositoryError)new FindReadyTrackIdFailed(exception),
+            cancellationToken);
+
+    public Task<Result<long?, RepositoryError>> FindTrackIdAsync(
+        Guid trackCode, CancellationToken cancellationToken) =>
+        TryDbAsync(
+            async () => await QuerySingleOrDefaultAsync<long?>(
+                TrackRepositorySql.FindTrackId, new { TrackCode = trackCode }, cancellationToken),
+            exception => (RepositoryError)new FindTrackIdFailed(exception),
             cancellationToken);
 
     public Task<Result<long?, RepositoryError>> FindAlbumIdAsync(long trackId, CancellationToken cancellationToken) =>

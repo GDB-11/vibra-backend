@@ -243,6 +243,23 @@ El backend decide qué puede reproducir cada usuario (decisión 009): con una su
 - **No hay reembolsos:** los datos de la transacción no permiten expresarlos.
 - **La cancelación la comunica la app.** Si el usuario vuelve a activar la renovación, `cancelAtPeriodEnd` sigue en `true` hasta que llega la transacción de la siguiente renovación.
 
+## Biblioteca e historial
+
+Todas las rutas exigen sesión y solo alcanzan los datos del usuario. La lista de otra persona responde `404`, como una que no existe.
+
+| Ruta | Uso |
+|---|---|
+| `GET`, `POST /v1/me/playlists` | Lista (de la más nueva a la más antigua) y crea listas |
+| `GET`, `PUT`, `DELETE /v1/me/playlists/{id}` | Lee, renombra y borra una lista |
+| `GET`, `POST /v1/me/playlists/{id}/tracks` | Entradas en orden; añade una pista al final |
+| `PUT`, `DELETE /v1/me/playlists/{id}/tracks/{entryId}` | Mueve (`position` desde 0) o quita una entrada |
+| `GET /v1/me/likes`, `PUT`, `DELETE /v1/me/likes/{trackId}` | Me gusta; marcar y quitar son idempotentes |
+| `GET`, `POST /v1/me/history` | Reproducciones (de la más reciente a la más antigua); registra `trackId` y `playedMs` |
+
+- Una pista puede repetirse en una lista: cada entrada tiene su propio `id`. Una lista admite 1000 entradas (`409` al superarlas).
+- Las listas y el historial omiten las pistas que dejan de verse, así que una página puede traer menos elementos que `limit` y aun así tener `nextCursor`. `trackCount` sí las cuenta.
+- `playedAt` lo pone el servidor. Registrar una reproducción no exige derechos, porque la vista previa también cuenta.
+
 ## Despliegue
 
 Guía del VPS en [`deploy/README.md`](deploy/README.md). La imagen se construye con `Containerfile`.
