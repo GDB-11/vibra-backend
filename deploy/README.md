@@ -36,7 +36,7 @@ cliente ──443──▶ Traefik (k3s, TLS) ──▶ nodo:5080 ──▶ vibr
 | Worker y R2 | Sirven audio y portadas con URL firmadas | Los bytes de audio nunca pasan por la API |
 | GitHub Actions y GHCR | Prueban, construyen y guardan la imagen | El servidor no compila nada: tiene poca memoria |
 
-No se despliegan Valkey ni `Vibra.Worker`: todavía no se usan.
+No se despliega Valkey: todavía no se usa. El worker de ingesta es opcional (ver [Ingesta de audio](#ingesta-de-audio)).
 
 **Es un entorno de desarrollo y no hay copias de seguridad**, por decisión: romperlo es aceptable. Si se pierde el disco o el volumen `postgres-data`, se pierden las cuentas y los datos. El catálogo y los planes se recrean con las [semillas](#semillas). `backup.sh` y `systemd/` quedan en la carpeta, pero no se instalan.
 
@@ -287,6 +287,26 @@ xcodebuild -scheme Vibra -destination 'platform=iOS Simulator,name=<simulador>' 
 ```
 
 ---
+
+## Ingesta de audio
+
+Opcional. El worker (`vibra-worker`) valida los FLAC que sube un administrador, registra su audio y publica la pista. Sin configurarlo, la API funciona igual y los endpoints `/v1/ingest-jobs` responden 403.
+
+1. `[PC]` En Cloudflare, crea un token de API de R2 con permiso **Object Read & Write** solo sobre el bucket `vibra-music`. Anota el identificador de clave, la clave secreta y la URL S3 de la cuenta.
+2. `[vibra]` Completa en `~/vibra/.env` las variables `ObjectStorage__*` y `Admin__UserCodes__0` (el `id` que devuelve `GET /v1/me` con tu cuenta). No pegues las claves en chats ni las versiones.
+3. `[PC]` Copia el `compose.yaml` nuevo: `scp deploy/compose.yaml vibra@<ip>:vibra/`
+4. `[vibra]` Arranca con el perfil `ingest`:
+
+   ```bash
+   cd ~/vibra
+   podman pull ghcr.io/gdb-11/vibra-backend-worker:<VIBRA_TAG>
+   podman-compose --profile ingest up -d
+   podman logs vibra-worker        # "Worker de ingesta iniciado."
+   ```
+
+Con la ingesta activada, añade `--profile ingest` a los comandos `podman-compose up` y `down` de las secciones siguientes, y descarga también la imagen del worker al publicar una versión.
+
+El paquete `vibra-backend-worker` de GHCR es nuevo: si la descarga responde `denied` o `unauthorized`, dale la misma visibilidad que al paquete `vibra-backend`.
 
 ## Publicar versiones nuevas
 

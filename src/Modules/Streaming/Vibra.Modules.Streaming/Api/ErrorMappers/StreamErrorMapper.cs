@@ -18,6 +18,11 @@ internal sealed class StreamErrorMapper : IStreamErrorMapper
             StreamingModuleError.AudioNotAvailable => Problems.Create(
                 StatusCodes.Status404NotFound, "audio-not-available", "Audio no disponible", error.Message),
             StreamingModuleError.DataAccess => Problems.Unexpected(),
+            // La reproducción no produce los casos de la ingesta.
+            StreamingModuleError.IngestJobNotFound or StreamingModuleError.TrackAlreadyHasAudio
+                or StreamingModuleError.IngestJobActive or StreamingModuleError.UploadMissing
+                or StreamingModuleError.UploadTooLarge or StreamingModuleError.IngestJobFailed =>
+                Problems.Unexpected(),
         };
 
     private static PlaybackLockedProblemDetails Locked(StreamingModuleError.PlaybackLocked error)

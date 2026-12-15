@@ -53,6 +53,11 @@ internal static class TrackRepositorySql
     public const string FindAlbumId =
         """SELECT "AlbumId" FROM catalog."Track" WHERE "TrackId" = @TrackId""";
 
+    public const string Publish =
+        """
+        UPDATE catalog."Track" SET "Status" = 'Ready', "DurationMs" = @DurationMs WHERE "TrackId" = @TrackId
+        """;
+
     public const string Credits =
         """
         SELECT t."TrackCode", ar."ArtistCode", ar."Name", ar."ImageKey"

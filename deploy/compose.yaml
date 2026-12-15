@@ -36,6 +36,11 @@ services:
       Streaming__SigningKey: ${Streaming__SigningKey:?define Streaming__SigningKey en .env}
       Streaming__CdnBaseUrl: ${Streaming__CdnBaseUrl:?define Streaming__CdnBaseUrl en .env}
       Images__BaseUrl: ${Images__BaseUrl:?define Images__BaseUrl en .env}
+      # Ingesta. Sin ningún administrador está desactivada y ObjectStorage puede quedar vacío.
+      Admin__UserCodes__0: ${Admin__UserCodes__0:-}
+      ObjectStorage__ServiceUrl: ${ObjectStorage__ServiceUrl:-}
+      ObjectStorage__AccessKeyId: ${ObjectStorage__AccessKeyId:-}
+      ObjectStorage__SecretAccessKey: ${ObjectStorage__SecretAccessKey:-}
       # Con true la API confía en las transacciones que envía la app (decisión 010).
       Billing__DemoMode: ${Billing__DemoMode:-true}
       AllowedHosts: vibra-api.rxlink.xyz
@@ -43,6 +48,22 @@ services:
       Proxy__TrustedNetworks__0: 10.0.0.0/8
     ports:
       - "5080:8080"
+    mem_limit: 384m
+    restart: always
+
+  # Solo con la ingesta configurada: podman-compose --profile ingest up -d
+  worker:
+    profiles: ["ingest"]
+    image: ghcr.io/gdb-11/vibra-backend-worker:${VIBRA_TAG:?define VIBRA_TAG en .env}
+    container_name: vibra-worker
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=VibraDB;Username=vibra;Password=${POSTGRES_PASSWORD}"
+      ObjectStorage__ServiceUrl: ${ObjectStorage__ServiceUrl:-}
+      ObjectStorage__AccessKeyId: ${ObjectStorage__AccessKeyId:-}
+      ObjectStorage__SecretAccessKey: ${ObjectStorage__SecretAccessKey:-}
     mem_limit: 384m
     restart: always
 

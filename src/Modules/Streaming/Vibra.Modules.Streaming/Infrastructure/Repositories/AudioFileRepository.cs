@@ -29,4 +29,16 @@ internal sealed class AudioFileRepository : BaseDatabaseService, IAudioFileRepos
                 AudioFileRepositorySql.FindPreviewFileKey, new { TrackId = trackId }, cancellationToken),
             exception => (RepositoryError)new FindPreviewAudioFileFailed(exception),
             cancellationToken);
+
+    public Task<Result<Unit, RepositoryError>> SaveFullAsync(
+        NewAudioFile file, CancellationToken cancellationToken) =>
+        TryDbAsync(
+            async () =>
+            {
+                await ExecuteAsync(AudioFileRepositorySql.SaveFull, file, cancellationToken);
+
+                return Unit.Value;
+            },
+            exception => (RepositoryError)new SaveFullAudioFileFailed(exception),
+            cancellationToken);
 }

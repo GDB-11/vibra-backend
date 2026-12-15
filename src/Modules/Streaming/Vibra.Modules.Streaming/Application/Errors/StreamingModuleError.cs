@@ -36,6 +36,26 @@ public closed record StreamingModuleError : IModuleError
     public sealed record PlaybackLocked(Uri? PreviewUrl)
         : StreamingModuleError("Necesitas una suscripción o comprar la pista o su álbum para escucharla completa.");
 
+    /// <summary>No hay un trabajo de ingesta con ese código.</summary>
+    public sealed record IngestJobNotFound() : StreamingModuleError("No se encontró el trabajo de ingesta.");
+
+    /// <summary>La pista ya tiene audio completo; reemplazarlo no está permitido.</summary>
+    public sealed record TrackAlreadyHasAudio() : StreamingModuleError("La pista ya tiene audio.");
+
+    /// <summary>Ya hay otro trabajo en cola o en proceso para la pista.</summary>
+    public sealed record IngestJobActive()
+        : StreamingModuleError("Ya hay un trabajo en curso para esta pista.");
+
+    /// <summary>Se confirmó la subida, pero el archivo no está en el almacenamiento.</summary>
+    public sealed record UploadMissing() : StreamingModuleError("El archivo todavía no se ha subido.");
+
+    /// <summary>El archivo subido supera el tamaño máximo.</summary>
+    public sealed record UploadTooLarge() : StreamingModuleError("El archivo supera el tamaño máximo permitido.");
+
+    /// <summary>El trabajo ya falló: hay que crear otro.</summary>
+    public sealed record IngestJobFailed()
+        : StreamingModuleError("El trabajo falló. Crea un trabajo nuevo.");
+
     /// <summary>Fallo de acceso a datos. La excepción solo se registra.</summary>
     public sealed record DataAccess(Exception Exception)
         : StreamingModuleError("No se pudo completar la operación.", Exception);

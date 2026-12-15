@@ -1,0 +1,17 @@
+# Imagen del worker de ingesta (decisiones 003 y 016). Construir con:
+#   podman build -f Containerfile.worker -t vibra-backend-worker .
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
+WORKDIR /source
+COPY global.json Directory.Build.props Directory.Packages.props ./
+COPY src/ src/
+RUN dotnet publish src/Vibra.Worker --configuration Release --output /app
+
+# La imagen de ASP.NET porque los módulos usan ese framework.
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=build /app .
+USER $APP_UID
+ENTRYPOINT ["dotnet", "Vibra.Worker.dll"]

@@ -34,6 +34,8 @@ internal sealed record FindTrackIdFailed(Exception Exception) : RepositoryError(
 
 internal sealed record FindTrackAlbumIdFailed(Exception Exception) : RepositoryError(Exception);
 
+internal sealed record PublishTrackFailed(Exception Exception) : RepositoryError(Exception);
+
 internal sealed record FindTrackCodesFailed(Exception Exception) : RepositoryError(Exception);
 
 internal sealed record FindAlbumCodesFailed(Exception Exception) : RepositoryError(Exception);

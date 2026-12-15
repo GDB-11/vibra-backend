@@ -8,8 +8,15 @@ namespace Vibra.Modules.Streaming.Application.Errors;
 internal static class ErrorTranslation
 {
     public static StreamingModuleError ToModuleError(RepositoryError error) =>
-        new StreamingModuleError.DataAccess(
-            error.Cause ?? new InvalidOperationException($"Error inesperado: {error.GetType().Name}."));
+        error switch
+        {
+            ActiveIngestJobExists => new StreamingModuleError.IngestJobActive(),
+            _ => new StreamingModuleError.DataAccess(
+                error.Cause ?? new InvalidOperationException($"Error inesperado: {error.GetType().Name}.")),
+        };
+
+    public static StreamingModuleError ToModuleError(StorageError error) =>
+        new StreamingModuleError.DataAccess(error.Cause);
 
     public static StreamingModuleError ToModuleError(IdentityModuleError error) =>
         error switch
