@@ -39,7 +39,7 @@ public sealed class FlacInspectorTests : IClassFixture<FlacSamples>
     }
 
     public static TheoryData<string> InvalidFiles =>
-        ["text", "empty", "header-only", "wav", "mp3", "ogg-flac", "truncated", "corrupted"];
+        ["text", "empty", "header-only", "wav", "mp3", "ogg-flac", "truncated", "corrupted", "slightly-corrupted"];
 
     [Theory]
     [MemberData(nameof(InvalidFiles))]
@@ -54,6 +54,8 @@ public sealed class FlacInspectorTests : IClassFixture<FlacSamples>
             "mp3" => _samples.Other("audio.mp3", "-c:a", "libmp3lame"),
             "ogg-flac" => _samples.Other("audio.ogg", "-c:a", "flac", "-f", "ogg"),
             "truncated" => _samples.Truncated(),
+            // Tan poco que las tramas se siguen leyendo: solo lo delata el CRC.
+            "slightly-corrupted" => _samples.Corrupted(16),
             _ => _samples.Corrupted(),
         };
 

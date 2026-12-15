@@ -53,10 +53,12 @@ internal sealed class FfmpegFlacInspector : IFlacInspector
             return Invalid(Damaged);
 
         // Decodificar entero detecta lo que la cabecera no dice: cortes y tramas corruptas.
+        // Con un solo hilo, porque FFmpeg 6 pierde los errores al decodificar en varios; y con
+        // "crccheck", porque sin él no se comprueba el CRC de las tramas.
         var decode = await FfmpegProcess.RunAsync(
             "ffmpeg",
             [
-                "-nostdin", "-v", "error", "-xerror", "-err_detect", "explode",
+                "-nostdin", "-v", "error", "-xerror", "-threads", "1", "-err_detect", "crccheck+explode",
                 "-protocol_whitelist", "file", "-f", "flac", "-i", path,
                 "-map", "0:a:0", "-f", "null", "-progress", "pipe:1", "-",
             ],

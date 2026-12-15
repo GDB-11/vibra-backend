@@ -58,12 +58,12 @@ public sealed class FlacSamples : IDisposable
     }
 
     /// <summary>Un FLAC con un tramo central sobrescrito.</summary>
-    public string Corrupted()
+    public string Corrupted(int length = 4096)
     {
         var bytes = File.ReadAllBytes(Flac());
-        bytes.AsSpan(bytes.Length / 2, 4096).Fill(0x5A);
+        bytes.AsSpan(bytes.Length / 2, length).Fill(0x5A);
 
-        return Write("corrupted.flac", bytes);
+        return Write($"corrupted-{length}.flac", bytes);
     }
 
     public void Dispose() => Directory.Delete(_folder, true);
