@@ -33,4 +33,8 @@ internal interface ITrackRepository
 
     /// <summary>Álbum de una pista, en cualquier estado, o <c>null</c> si la pista no existe.</summary>
     Task<Result<long?, RepositoryError>> FindAlbumIdAsync(long trackId, CancellationToken cancellationToken);
+
+    /// <summary>Marca la pista como <c>Ready</c>. Devuelve <c>false</c> si no existe.</summary>
+    Task<Result<bool, RepositoryError>> PublishAsync(
+        long trackId, int durationMs, CancellationToken cancellationToken);
 }

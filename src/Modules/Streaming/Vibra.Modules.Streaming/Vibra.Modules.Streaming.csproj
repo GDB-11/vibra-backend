@@ -3,6 +3,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="AWSSDK.S3" />
     <PackageReference Include="BindSharp" />
     <PackageReference Include="Dapper" />
     <PackageReference Include="Npgsql" />
@@ -14,6 +15,10 @@
     <ProjectReference Include="../../Identity/Vibra.Modules.Identity/Vibra.Modules.Identity.csproj" />
     <ProjectReference Include="../../../Shared/Vibra.Shared.Api/Vibra.Shared.Api.csproj" />
     <ProjectReference Include="../../../Shared/Vibra.Shared.Infrastructure/Vibra.Shared.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Las pruebas sustituyen el almacenamiento por uno en memoria. -->
+    <InternalsVisibleTo Include="Vibra.Modules.Streaming.Tests" />
   </ItemGroup>
   <ItemGroup>
     <!-- Copias de vibra-db (scripts/sync-db.sh). DbUp guarda este nombre en el diario: no lo cambies. -->

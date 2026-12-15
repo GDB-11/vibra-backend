@@ -32,6 +32,7 @@ builder.Services.AddSingleton(services => NpgsqlDataSource.Create(
 builder.Services.AddVibraControllers();
 builder.Services.AddVibraForwardedHeaders();
 builder.Services.AddVibraRateLimiting();
+builder.Services.AddVibraAdminPolicy();
 
 // La versión 3.1 es la que admite el generador de Swift (decisión 005).
 builder.Services.AddOpenApi(options =>

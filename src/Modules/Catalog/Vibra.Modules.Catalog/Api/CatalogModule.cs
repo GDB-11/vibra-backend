@@ -15,6 +15,18 @@ public static class CatalogModule
     /// <summary>Migraciones del módulo Catalog.</summary>
     public static ModuleMigrations Migrations { get; } = new("catalog", typeof(CatalogModule).Assembly);
 
+    /// <summary>
+    /// Registra solo la publicación de pistas, para el worker de ingesta: no tiene el resto de dependencias
+    /// del catálogo.
+    /// </summary>
+    public static IServiceCollection AddCatalogTrackPublishing(this IServiceCollection services)
+    {
+        services.AddScoped<ITrackRepository, TrackRepository>();
+        services.AddScoped<ITrackPublisher, TrackPublisher>();
+
+        return services;
+    }
+
     /// <summary>Registra los servicios del módulo Catalog.</summary>
     public static IServiceCollection AddCatalogModule(this IServiceCollection services)
     {
