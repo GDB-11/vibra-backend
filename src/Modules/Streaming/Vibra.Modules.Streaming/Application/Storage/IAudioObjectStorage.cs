@@ -19,6 +19,10 @@ internal interface IAudioObjectStorage
     /// <summary>Sube un FLAC validado a <c>tracks/{fileKey}.flac</c>.</summary>
     Task<Result<Unit, StorageError>> UploadTrackAsync(
         Guid fileKey, string sourcePath, CancellationToken cancellationToken);
+
+    /// <summary>Sube una vista previa a <c>previews/{fileKey}.m4a</c>.</summary>
+    Task<Result<Unit, StorageError>> UploadPreviewAsync(
+        Guid fileKey, string sourcePath, CancellationToken cancellationToken);
 }
 
 /// <summary>URL de subida. Es un secreto temporal: no se registra.</summary>

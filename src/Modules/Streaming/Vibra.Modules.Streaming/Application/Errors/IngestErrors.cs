@@ -11,6 +11,13 @@ internal sealed record DownloadUploadFailed(Exception Exception) : StorageError(
 
 internal sealed record UploadTrackFailed(Exception Exception) : StorageError(Exception);
 
+internal sealed record UploadPreviewFailed(Exception Exception) : StorageError(Exception);
+
+/// <summary>
+/// No se pudo generar la vista previa. El FLAC ya se validó, así que se puede reintentar.
+/// </summary>
+internal sealed record PreviewEncodingFailed(Exception Exception);
+
 /// <summary>Resultado negativo de inspeccionar un archivo.</summary>
 internal closed record InspectionError;
 

@@ -69,6 +69,7 @@ public static class StreamingModule
             .ValidateOnStart();
 
         services.AddSingleton<IFlacInspector, FfmpegFlacInspector>();
+        services.AddSingleton<IPreviewEncoder, FfmpegPreviewEncoder>();
         services.AddScoped<IIngestProcessor, IngestProcessor>();
 
         return services;

@@ -13,7 +13,7 @@ API ASP.NET Core 11 de Vibra.
 | Carpeta | Contenido |
 |---|---|
 | `src/Vibra.Api` | Host HTTP |
-| `src/Vibra.Worker` | Worker de ingesta: valida los FLAC subidos y publica las pistas |
+| `src/Vibra.Worker` | Worker de ingesta: valida los FLAC subidos, genera sus vistas previas y publica las pistas |
 | `src/Modules/<Módulo>/` | Un proyecto por módulo, con las carpetas `Domain`, `Application`, `Infrastructure` y `Api` |
 | `src/Shared/` | Contrato de errores, `FunctionalController` y `BaseDatabaseService` |
 | `tests/` | Pruebas de arquitectura, de la base compartida, de las migraciones y de los módulos Identity y Catalog |
@@ -165,7 +165,7 @@ Primero van las coincidencias exactas, después las que empiezan por el texto y 
 | `Streaming:SigningKey` | Secreto de al menos 32 caracteres. Obligatorio. Usa `dotnet user-secrets set "Streaming:SigningKey" "$(openssl rand -base64 48)" --project src/Vibra.Api` o `Streaming__SigningKey` en despliegue |
 | `Streaming:UrlLifetime` | Vigencia de la URL, entre 1 minuto y 1 hora. 15 minutos por defecto; debe superar la duración de la pista |
 
-**Vistas previas:** la ingesta todavía no las genera; se hacen a mano con `vibra-cdn-worker/scripts/vistas-previas.py`, que escribe su propia semilla.
+**Vistas previas:** la ingesta genera la de cada pista que procesa. Para las pistas cargadas con semillas se hacen a mano con `vibra-cdn-worker/scripts/vistas-previas.py`, que escribe su propia semilla.
 
 **Limitaciones conocidas:** la URL firmada sigue sirviendo hasta que expira aunque el derecho termine antes. No se pide otra URL al expirar durante la reproducción: lo resuelve el cliente.
 
@@ -176,11 +176,12 @@ Un administrador sube un FLAC para una pista que ya existe y todavía no tiene a
 1. `POST /v1/ingest-jobs` (`createIngestJob`) con `{ "trackId" }` devuelve 201 con `uploadUrl`, una URL firmada de 15 minutos.
 2. El archivo se sube directamente a R2, sin pasar por la API: `curl -T pista.flac -H 'Content-Type: audio/flac' "$UPLOAD_URL"`.
 3. `POST /v1/ingest-jobs/{id}/complete` (`completeIngestUpload`) comprueba el archivo y deja el trabajo en cola.
-4. El worker lo valida, sube una copia a `tracks/{FileKey}.flac`, registra el `AudioFile` y marca la pista `Ready`.
+4. El worker lo valida, genera la vista previa, sube una copia a `tracks/{FileKey}.flac` y la vista previa a `previews/{FileKey}.m4a`, registra los dos `AudioFile` y marca la pista `Ready`. Sin vista previa, la pista no se publica.
 5. `GET /v1/ingest-jobs/{id}` (`getIngestJob`) devuelve `status` (`AwaitingUpload`, `Queued`, `Processing`, `Succeeded`, `Failed`) y `errorMessage`.
 
 - **Errores:** 403 si la cuenta no es administradora; 404 `track-not-found` e `ingest-job-not-found`; 409 `track-already-has-audio`, `ingest-job-active`, `upload-missing`, `upload-too-large` e `ingest-job-failed`.
 - **Validación:** el archivo debe ser un FLAC (no dentro de Ogg ni con una cabecera ID3 delante), con una sola pista de audio y la duración en la cabecera, y decodificarse entero sin errores.
+- **Vista previa:** AAC estéreo de 128 kbps y 30 s como máximo, con fundidos. Empieza en el segundo 30 si la pista dura al menos un minuto; si no, al principio.
 - **Reintentos:** un archivo no válido falla a la primera. Un fallo de infraestructura se reintenta hasta 3 veces, con un minuto de espera.
 
 | Opción | Valor |
@@ -202,7 +203,7 @@ dotnet user-secrets set "ConnectionStrings:Postgres" "<cadena>" --project src/Vi
 dotnet run --project src/Vibra.Worker      # con la API ya arrancada: es quien migra
 ```
 
-**Limitaciones conocidas:** no crea pistas ni reemplaza audio; no genera la vista previa; los objetos de `uploads/` no se borran solos.
+**Limitaciones conocidas:** no crea pistas ni reemplaza audio; los objetos de `uploads/` no se borran solos.
 
 ## Planes
 

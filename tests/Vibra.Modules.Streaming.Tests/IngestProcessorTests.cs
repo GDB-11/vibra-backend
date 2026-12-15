@@ -53,6 +53,9 @@ public sealed class IngestProcessorTests : IClassFixture<FlacSamples>, IAsyncLif
 
     private Task<long> AudioFilesAsync() => _api.ScalarAsync<long>("""SELECT count(*) FROM streaming."AudioFile" """);
 
+    private Task<Guid> FileKeyAsync(string kind) =>
+        _api.ScalarAsync<Guid>("""SELECT "FileKey" FROM streaming."AudioFile" WHERE "Kind" = @kind""", new { kind });
+
     [Fact]
     public async Task Does_nothing_without_queued_jobs()
     {
@@ -86,8 +89,27 @@ public sealed class IngestProcessorTests : IClassFixture<FlacSamples>, IAsyncLif
                 SELECT concat_ws('|', a."Kind", a."FileKey", a."SizeBytes", a."DurationMs", a."SampleRateHz",
                                  a."BitDepth", a."Channels", t."DurationMs")
                 FROM streaming."AudioFile" a JOIN catalog."Track" t ON t."TrackId" = a."TrackId"
+                WHERE a."Kind" = 'Full'
                 """));
+        var preview = Assert.Single(_api.Storage.Previews);
+        Assert.NotEqual(stored.Key, preview.Key);
+        Assert.Equal(
+            $"{preview.Key}|{preview.Value.Length}|44100|2|t",
+            await _api.ScalarAsync<string>(
+                """
+                SELECT concat_ws('|', "FileKey", "SizeBytes", "SampleRateHz", "Channels", "BitDepth" IS NULL)
+                FROM streaming."AudioFile" WHERE "Kind" = 'Preview'
+                """));
+        Assert.InRange(
+            await _api.ScalarAsync<int>("""SELECT "DurationMs" FROM streaming."AudioFile" WHERE "Kind" = 'Preview'"""),
+            1900, 2100);
         Assert.All(_api.Storage.Destinations, path => Assert.False(File.Exists(path)));
+
+        // Sin derechos: 403 con la vista previa de la pista ingerida.
+        using var locked = await _api.Client.GetAsync($"/v1/tracks/{track}/stream");
+
+        Assert.Equal(HttpStatusCode.Forbidden, locked.StatusCode);
+        Assert.Contains($"previews/{preview.Key}.m4a", await locked.Content.ReadAsStringAsync());
 
         await _api.ExecuteAsync(
             """
@@ -114,6 +136,7 @@ public sealed class IngestProcessorTests : IClassFixture<FlacSamples>, IAsyncLif
         Assert.Equal("Pending", await TrackStatusAsync(track));
         Assert.Equal(0, await AudioFilesAsync());
         Assert.Empty(_api.Storage.Tracks);
+        Assert.Empty(_api.Storage.Previews);
         Assert.All(_api.Storage.Destinations, path => Assert.False(File.Exists(path)));
         using var again = await _api.CompleteAsync(job);
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
@@ -161,6 +184,31 @@ public sealed class IngestProcessorTests : IClassFixture<FlacSamples>, IAsyncLif
     }
 
     [Fact]
+    public async Task Does_not_publish_a_track_without_its_preview()
+    {
+        var track = await _api.AddTrackAsync();
+        var (job, _) = await _api.QueueJobAsync(track, ValidFlac());
+        _api.Storage.FailPreviewUploads = true;
+
+        var result = await _api.ProcessNextAsync();
+
+        Assert.True(result.IsFailure);
+        Assert.IsType<StreamingModuleError.DataAccess>(result.Error);
+        await AssertStatusAsync(job, "Queued");
+        Assert.Equal("Pending", await TrackStatusAsync(track));
+        Assert.Equal(0, await AudioFilesAsync());
+
+        _api.Storage.FailPreviewUploads = false;
+        _api.Clock.Advance(TimeSpan.FromMinutes(1));
+        await ProcessOneAsync();
+
+        await AssertStatusAsync(job, "Succeeded");
+        Assert.Equal("Ready", await TrackStatusAsync(track));
+        Assert.Equal(2, await AudioFilesAsync());
+        Assert.All(_api.Storage.Destinations, path => Assert.False(File.Exists(path)));
+    }
+
+    [Fact]
     public async Task Takes_over_an_abandoned_job_and_replaces_what_it_left()
     {
         var track = await _api.AddTrackAsync();
@@ -172,7 +220,8 @@ public sealed class IngestProcessorTests : IClassFixture<FlacSamples>, IAsyncLif
 
             INSERT INTO streaming."AudioFile"
                 ("TrackId", "Kind", "FileKey", "SizeBytes", "DurationMs", "SampleRateHz", "BitDepth", "Channels")
-            SELECT "TrackId", 'Full', gen_random_uuid(), 1, 1, 44100, 16, 2 FROM streaming."IngestJob";
+            SELECT "TrackId", k, gen_random_uuid(), 1, 1, 44100, 16, 2
+            FROM streaming."IngestJob", unnest(ARRAY['Full', 'Preview']) AS k;
             """,
             new { now = _api.Clock.GetUtcNow() });
 
@@ -183,10 +232,9 @@ public sealed class IngestProcessorTests : IClassFixture<FlacSamples>, IAsyncLif
 
         await AssertStatusAsync(job, "Succeeded");
         Assert.Equal("Ready", await TrackStatusAsync(track));
-        Assert.Equal(1, await AudioFilesAsync());
-        Assert.Equal(
-            Assert.Single(_api.Storage.Tracks).Key,
-            await _api.ScalarAsync<Guid>("""SELECT "FileKey" FROM streaming."AudioFile" """));
+        Assert.Equal(2, await AudioFilesAsync());
+        Assert.Equal(Assert.Single(_api.Storage.Tracks).Key, await FileKeyAsync("Full"));
+        Assert.Equal(Assert.Single(_api.Storage.Previews).Key, await FileKeyAsync("Preview"));
     }
 
     [Fact]

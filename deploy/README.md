@@ -290,7 +290,7 @@ xcodebuild -scheme Vibra -destination 'platform=iOS Simulator,name=<simulador>' 
 
 ## Ingesta de audio
 
-Opcional. El worker (`vibra-worker`) valida los FLAC que sube un administrador, registra su audio y publica la pista. Sin configurarlo, la API funciona igual y los endpoints `/v1/ingest-jobs` responden 403.
+Opcional. El worker (`vibra-worker`) valida los FLAC que sube un administrador, genera su vista previa de 30 s, registra el audio y publica la pista. Sin configurarlo, la API funciona igual y los endpoints `/v1/ingest-jobs` responden 403.
 
 1. `[PC]` En Cloudflare, crea un token de API de R2 con permiso **Object Read & Write** solo sobre el bucket `vibra-music`. Anota el identificador de clave, la clave secreta y la URL S3 de la cuenta.
 2. `[vibra]` Completa en `~/vibra/.env` las variables `ObjectStorage__*` y `Admin__UserCodes__0` (el `id` que devuelve `GET /v1/me` con tu cuenta). No pegues las claves en chats ni las versiones.

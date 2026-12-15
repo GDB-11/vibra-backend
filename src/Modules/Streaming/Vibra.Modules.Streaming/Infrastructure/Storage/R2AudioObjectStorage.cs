@@ -14,6 +14,7 @@ namespace Vibra.Modules.Streaming.Infrastructure.Storage;
 internal sealed class R2AudioObjectStorage : IAudioObjectStorage, IDisposable
 {
     private const string FlacContentType = "audio/flac";
+    private const string PreviewContentType = "audio/mp4";
 
     private readonly ObjectStorageSettings _settings;
     private readonly TimeProvider _timeProvider;
@@ -94,24 +95,16 @@ internal sealed class R2AudioObjectStorage : IAudioObjectStorage, IDisposable
 
     public Task<Result<Unit, StorageError>> UploadTrackAsync(
         Guid fileKey, string sourcePath, CancellationToken cancellationToken) =>
-        TryAsync(
-            async () =>
-            {
-                await _client.Value.PutObjectAsync(
-                    new PutObjectRequest
-                    {
-                        BucketName = _settings.Bucket,
-                        Key = $"tracks/{fileKey:D}.flac",
-                        FilePath = sourcePath,
-                        ContentType = FlacContentType,
-                        // R2 no admite la firma por fragmentos.
-                        DisablePayloadSigning = true,
-                    },
-                    cancellationToken);
-
-                return Unit.Value;
-            },
+        PutAsync(
+            $"tracks/{fileKey:D}.flac", sourcePath, FlacContentType,
             exception => new UploadTrackFailed(exception),
+            cancellationToken);
+
+    public Task<Result<Unit, StorageError>> UploadPreviewAsync(
+        Guid fileKey, string sourcePath, CancellationToken cancellationToken) =>
+        PutAsync(
+            $"previews/{fileKey:D}.m4a", sourcePath, PreviewContentType,
+            exception => new UploadPreviewFailed(exception),
             cancellationToken);
 
     public void Dispose()
@@ -121,6 +114,32 @@ internal sealed class R2AudioObjectStorage : IAudioObjectStorage, IDisposable
     }
 
     private static string UploadObject(Guid uploadKey) => $"uploads/{uploadKey:D}.flac";
+
+    private Task<Result<Unit, StorageError>> PutAsync(
+        string key,
+        string sourcePath,
+        string contentType,
+        Func<Exception, StorageError> errorFactory,
+        CancellationToken cancellationToken) =>
+        TryAsync(
+            async () =>
+            {
+                await _client.Value.PutObjectAsync(
+                    new PutObjectRequest
+                    {
+                        BucketName = _settings.Bucket,
+                        Key = key,
+                        FilePath = sourcePath,
+                        ContentType = contentType,
+                        // R2 no admite la firma por fragmentos.
+                        DisablePayloadSigning = true,
+                    },
+                    cancellationToken);
+
+                return Unit.Value;
+            },
+            errorFactory,
+            cancellationToken);
 
     // La cancelación pedida no es un fallo del almacenamiento: se propaga.
     private static Task<Result<T, StorageError>> TryAsync<T>(

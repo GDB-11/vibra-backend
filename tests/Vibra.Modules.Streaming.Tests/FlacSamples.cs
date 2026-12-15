@@ -17,6 +17,15 @@ public sealed class FlacSamples : IDisposable
                 "-sample_fmt", bitDepth == 16 ? "s16" : "s32", "-bits_per_raw_sample", bitDepth.ToString(),
             ]);
 
+    /// <summary>Ruido con los primeros 30 s en silencio, para saber de dónde se tomó un recorte.</summary>
+    public string SilentStart(int seconds) =>
+        Generate(
+            $"silent-start-{seconds}.flac",
+            [
+                "-f", "lavfi", "-i", $"anoisesrc=duration={seconds}:sample_rate=22050:amplitude=0.5",
+                "-af", "volume=0:enable='lt(t,30)'", "-ac", "1", "-c:a", "flac",
+            ]);
+
     public string FlacWithCover()
     {
         var cover = Generate("cover.png", ["-f", "lavfi", "-i", "color=c=red:s=64x64", "-frames:v", "1"]);

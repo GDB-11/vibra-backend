@@ -7,7 +7,7 @@ internal sealed record FindFullAudioFileFailed(Exception Exception) : Repository
 
 internal sealed record FindPreviewAudioFileFailed(Exception Exception) : RepositoryError(Exception);
 
-internal sealed record SaveFullAudioFileFailed(Exception Exception) : RepositoryError(Exception);
+internal sealed record SaveAudioFilesFailed(Exception Exception) : RepositoryError(Exception);
 
 internal sealed record CreateIngestJobFailed(Exception Exception) : RepositoryError(Exception);
 

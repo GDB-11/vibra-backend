@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.ExceptionServices;
 using System.Text.Json;
@@ -20,7 +19,6 @@ internal sealed class FfmpegFlacInspector : IFlacInspector
     // Margen entre la duración declarada y la decodificada.
     private const long ToleranceMicroseconds = 100_000;
 
-    private static readonly TimeSpan ProcessTimeout = TimeSpan.FromMinutes(5);
     private static readonly byte[] Magic = "fLaC"u8.ToArray();
 
     public Task<Result<FlacInfo, InspectionError>> InspectAsync(string path, CancellationToken cancellationToken) =>
@@ -41,7 +39,7 @@ internal sealed class FfmpegFlacInspector : IFlacInspector
         if (!await StartsWithMagicAsync(path, cancellationToken))
             return Invalid(NotFlac);
 
-        var probe = await RunAsync(
+        var probe = await FfmpegProcess.RunAsync(
             "ffprobe",
             [
                 "-v", "error", "-protocol_whitelist", "file", "-f", "flac",
@@ -55,7 +53,7 @@ internal sealed class FfmpegFlacInspector : IFlacInspector
             return Invalid(Damaged);
 
         // Decodificar entero detecta lo que la cabecera no dice: cortes y tramas corruptas.
-        var decode = await RunAsync(
+        var decode = await FfmpegProcess.RunAsync(
             "ffmpeg",
             [
                 "-nostdin", "-v", "error", "-xerror", "-err_detect", "explode",
@@ -130,42 +128,4 @@ internal sealed class FfmpegFlacInspector : IFlacInspector
             ? time
             : null;
     }
-
-    private static async Task<ProcessOutput> RunAsync(
-        string program, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
-    {
-        var start = new ProcessStartInfo(program)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-
-        foreach (var argument in arguments)
-            start.ArgumentList.Add(argument);
-
-        using var process = Process.Start(start)
-                            ?? throw new InvalidOperationException($"No se pudo iniciar {program}.");
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(ProcessTimeout);
-
-        try
-        {
-            var output = process.StandardOutput.ReadToEndAsync(timeout.Token);
-            var errors = process.StandardError.ReadToEndAsync(timeout.Token);
-            await process.WaitForExitAsync(timeout.Token);
-
-            // Un proceso terminado por una señal (p. ej. sin memoria) no dice nada sobre el archivo.
-            if (process.ExitCode is < 0 or > 128 and < 160)
-                throw new InvalidOperationException($"{program} terminó con la señal {process.ExitCode - 128}.");
-
-            return new ProcessOutput(process.ExitCode, await output, await errors);
-        }
-        finally
-        {
-            if (!process.HasExited)
-                process.Kill(entireProcessTree: true);
-        }
-    }
-
-    private sealed record ProcessOutput(int ExitCode, string Output, string Errors);
 }

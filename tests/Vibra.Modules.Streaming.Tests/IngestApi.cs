@@ -39,6 +39,11 @@ internal sealed class FakeAudioStorage : IAudioObjectStorage
 
     public ConcurrentDictionary<Guid, byte[]> Tracks { get; } = new();
 
+    public ConcurrentDictionary<Guid, byte[]> Previews { get; } = new();
+
+    /// <summary>Simula que R2 no acepta la vista previa.</summary>
+    public bool FailPreviewUploads { get; set; }
+
     /// <summary>Simula que R2 no responde al descargar.</summary>
     public bool FailDownloads { get; set; }
 
@@ -77,6 +82,18 @@ internal sealed class FakeAudioStorage : IAudioObjectStorage
         Guid fileKey, string sourcePath, CancellationToken cancellationToken)
     {
         Assert.True(Tracks.TryAdd(fileKey, await File.ReadAllBytesAsync(sourcePath, cancellationToken)));
+
+        return Unit.Value;
+    }
+
+    public async Task<Result<Unit, StorageError>> UploadPreviewAsync(
+        Guid fileKey, string sourcePath, CancellationToken cancellationToken)
+    {
+        if (FailPreviewUploads)
+            return new UploadPreviewFailed(new HttpRequestException("R2 no responde."));
+
+        Destinations.Add(sourcePath);
+        Assert.True(Previews.TryAdd(fileKey, await File.ReadAllBytesAsync(sourcePath, cancellationToken)));
 
         return Unit.Value;
     }

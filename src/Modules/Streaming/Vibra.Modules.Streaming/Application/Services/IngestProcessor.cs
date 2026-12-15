@@ -22,6 +22,7 @@ internal sealed class IngestProcessor : IIngestProcessor
     private readonly IAudioFileRepository _audioFiles;
     private readonly IAudioObjectStorage _storage;
     private readonly IFlacInspector _inspector;
+    private readonly IPreviewEncoder _encoder;
     private readonly ITrackPublisher _publisher;
     private readonly TimeProvider _timeProvider;
     private readonly IngestSettings _settings;
@@ -32,6 +33,7 @@ internal sealed class IngestProcessor : IIngestProcessor
         IAudioFileRepository audioFiles,
         IAudioObjectStorage storage,
         IFlacInspector inspector,
+        IPreviewEncoder encoder,
         ITrackPublisher publisher,
         TimeProvider timeProvider,
         IOptions<IngestSettings> settings,
@@ -41,6 +43,7 @@ internal sealed class IngestProcessor : IIngestProcessor
         _audioFiles = audioFiles;
         _storage = storage;
         _inspector = inspector;
+        _encoder = encoder;
         _publisher = publisher;
         _timeProvider = timeProvider;
         _settings = settings.Value;
@@ -77,7 +80,8 @@ internal sealed class IngestProcessor : IIngestProcessor
 
     private async Task<Result<Unit, IngestFailure>> IngestAsync(IngestJob job, CancellationToken cancellationToken)
     {
-        using var file = new TemporaryFile();
+        using var file = new TemporaryFile("flac");
+        using var preview = new TemporaryFile("m4a");
 
         return await _storage
             .DownloadUploadAsync(job.UploadKey, file.Path, _settings.MaxUploadBytes, cancellationToken)
@@ -89,7 +93,8 @@ internal sealed class IngestProcessor : IIngestProcessor
                 _ => new Rejected(TooLargeMessage),
             })
             .BindAsync(_ => InspectAsync(file.Path, cancellationToken))
-            .BindAsync(info => PublishAsync(job, file.Path, info, cancellationToken));
+            .BindAsync(info => EncodeAsync(file.Path, preview.Path, info, cancellationToken)
+                .BindAsync(clip => PublishAsync(job, file.Path, info, preview.Path, clip, cancellationToken)));
     }
 
     private Task<Result<FlacInfo, IngestFailure>> InspectAsync(string path, CancellationToken cancellationToken) =>
@@ -100,19 +105,34 @@ internal sealed class IngestProcessor : IIngestProcessor
                 InspectionFailed failed => Interrupt(new StreamingModuleError.DataAccess(failed.Exception)),
             });
 
-    // Cada paso se puede repetir si el intento se corta a medias. La pista se publica cuando su audio
-    // ya está registrado, y el trabajo termina al final.
+    private Task<Result<PreviewInfo, IngestFailure>> EncodeAsync(
+        string sourcePath, string destinationPath, FlacInfo info, CancellationToken cancellationToken) =>
+        _encoder.EncodeAsync(sourcePath, destinationPath, info.DurationMs, cancellationToken)
+            .MapErrorAsync(failed => Interrupt(new StreamingModuleError.DataAccess(failed.Exception)));
+
+    // Cada paso se puede repetir si el intento se corta a medias. Los dos archivos se registran a la vez,
+    // la pista se publica cuando ya están registrados y el trabajo termina al final.
     private Task<Result<Unit, IngestFailure>> PublishAsync(
-        IngestJob job, string path, FlacInfo info, CancellationToken cancellationToken)
+        IngestJob job,
+        string path,
+        FlacInfo info,
+        string previewPath,
+        PreviewInfo clip,
+        CancellationToken cancellationToken)
     {
-        // Clave nueva en cada intento: un objeto nunca se sobrescribe.
-        var file = new NewAudioFile(
+        // Claves nuevas en cada intento: un objeto nunca se sobrescribe.
+        var full = new NewAudioFile(
             job.TrackId, Guid.NewGuid(), new FileInfo(path).Length, info.DurationMs, info.SampleRateHz,
             info.BitDepth, info.Channels);
+        var preview = new NewAudioFile(
+            job.TrackId, Guid.NewGuid(), new FileInfo(previewPath).Length, clip.DurationMs, clip.SampleRateHz,
+            null, clip.Channels);
 
-        return _storage.UploadTrackAsync(file.FileKey, path, cancellationToken)
+        return _storage.UploadTrackAsync(full.FileKey, path, cancellationToken)
+            .BindAsync(_ => _storage.UploadPreviewAsync(preview.FileKey, previewPath, cancellationToken))
             .MapErrorAsync(ToModuleError)
-            .BindAsync(_ => _audioFiles.SaveFullAsync(file, cancellationToken).MapErrorAsync(ToModuleError))
+            .BindAsync(_ => _audioFiles.SaveIngestedAsync(full, preview, cancellationToken)
+                .MapErrorAsync(ToModuleError))
             .BindAsync(_ => _publisher.PublishAsync(job.TrackId, info.DurationMs, cancellationToken)
                 .MapErrorAsync(ToModuleError))
             .BindAsync(_ => _jobs.SucceedAsync(job, cancellationToken).MapErrorAsync(ToModuleError))
@@ -139,8 +159,13 @@ internal sealed class IngestProcessor : IIngestProcessor
 
     private sealed class TemporaryFile : IDisposable
     {
-        public string Path { get; } =
-            System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"vibra-ingest-{Guid.NewGuid():N}.flac");
+        public TemporaryFile(string extension)
+        {
+            Path = System.IO.Path.Combine(
+                System.IO.Path.GetTempPath(), $"vibra-ingest-{Guid.NewGuid():N}.{extension}");
+        }
+
+        public string Path { get; }
 
         public void Dispose() => File.Delete(Path);
     }
