@@ -40,4 +40,21 @@ public sealed class StreamController : FunctionalController
     public Task<IActionResult> GetStream(Guid id, CancellationToken cancellationToken) =>
         ExecuteAuthenticatedAsync(
             userCode => _streams.GetStreamAsync(userCode, id, cancellationToken), _errorMapper, nameof(GetStream));
+
+    /// <summary>
+    /// Devuelve una URL firmada de corta duración para descargar la pista completa y hasta cuándo se puede
+    /// escuchar la descarga: sin límite (<c>null</c>) si está comprada, o hasta el fin del periodo de la
+    /// suscripción. Sin derecho, responde 403: las vistas previas no se descargan.
+    /// </summary>
+    [HttpGet("{id:guid}/download", Name = "getTrackDownload")]
+    [NoQuery]
+    [ProducesResponseType<DownloadResponse>(StatusCodes.Status200OK, "application/json")]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    public Task<IActionResult> GetDownload(Guid id, CancellationToken cancellationToken) =>
+        ExecuteAuthenticatedAsync(
+            userCode => _streams.GetDownloadAsync(userCode, id, cancellationToken), _errorMapper, nameof(GetDownload));
 }

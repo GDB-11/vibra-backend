@@ -36,6 +36,10 @@ public closed record StreamingModuleError : IModuleError
     public sealed record PlaybackLocked(Uri? PreviewUrl)
         : StreamingModuleError("Necesitas una suscripción o comprar la pista o su álbum para escucharla completa.");
 
+    /// <summary>El usuario no tiene derecho a descargar la pista. Las vistas previas no se descargan.</summary>
+    public sealed record DownloadLocked()
+        : StreamingModuleError("Necesitas una suscripción o comprar la pista o su álbum para descargarla.");
+
     /// <summary>No hay un trabajo de ingesta con ese código.</summary>
     public sealed record IngestJobNotFound() : StreamingModuleError("No se encontró el trabajo de ingesta.");
 

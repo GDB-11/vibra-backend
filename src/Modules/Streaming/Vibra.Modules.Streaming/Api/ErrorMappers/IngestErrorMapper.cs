@@ -22,7 +22,7 @@ internal sealed class IngestErrorMapper : IIngestErrorMapper
             StreamingModuleError.DataAccess => Problems.Unexpected(),
             // La ingesta no produce los casos de la reproducción.
             StreamingModuleError.UserNotFound or StreamingModuleError.AudioNotAvailable
-                or StreamingModuleError.PlaybackLocked => Problems.Unexpected(),
+                or StreamingModuleError.PlaybackLocked or StreamingModuleError.DownloadLocked => Problems.Unexpected(),
         };
 
     private static ProblemDetails NotFound(string type, string title, StreamingModuleError error) =>

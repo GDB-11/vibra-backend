@@ -13,6 +13,8 @@ internal sealed class StreamErrorMapper : IStreamErrorMapper
             // El token es válido pero su cuenta ya no existe: la sesión no sirve.
             StreamingModuleError.UserNotFound => Problems.Unauthorized(),
             StreamingModuleError.PlaybackLocked locked => Locked(locked),
+            StreamingModuleError.DownloadLocked => Problems.Create(
+                StatusCodes.Status403Forbidden, "download-locked", "Descarga bloqueada", error.Message),
             StreamingModuleError.TrackNotFound => Problems.Create(
                 StatusCodes.Status404NotFound, "track-not-found", "Pista no encontrada", error.Message),
             StreamingModuleError.AudioNotAvailable => Problems.Create(

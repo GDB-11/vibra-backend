@@ -156,6 +156,7 @@ Primero van las coincidencias exactas, después las que empiezan por el texto y 
 
 - **Respuestas:** 200, 400 (cualquier parámetro de consulta), 401 (sin sesión válida o si la cuenta ya no existe), 403, 404 (`track-not-found` si la pista no existe o no está lista; `audio-not-available` si el usuario tiene derecho pero falta el archivo completo) y 500.
 - **Sin derecho (403):** Problem Details `urn:vibra:problem:playback-locked` con `previewUrl`, una URL firmada a la vista previa AAC de 30 s con la misma vigencia. Si la pista no tiene vista previa, `previewUrl` se omite; nunca se concede el acceso porque falte un archivo.
+- **Descargas:** `GET /v1/tracks/{id}/download` (`getTrackDownload`) devuelve `{ "url", "expiresAt", "availableUntil" }`. `availableUntil` es `null` si la pista o su álbum están comprados y el fin del periodo pagado si el acceso viene de la suscripción. Sin derecho responde `403` `urn:vibra:problem:download-locked`, sin vista previa. **Limitación conocida:** el archivo no está cifrado y la app comprueba la caducidad sin conexión con el reloj del dispositivo; no es DRM.
 - **Formato de la URL:** `{Streaming:CdnBaseUrl}/{ruta}?exp={segundos Unix}&sig={firma}`, donde `ruta` es `tracks/{FileKey}.flac` o `previews/{FileKey}.m4a` (cada archivo con su propia clave). La firma es base64url (sin relleno) de `HMAC-SHA256(Streaming:SigningKey, "{ruta}\n{exp}")`. El Worker de la CDN debe recalcularla con la misma clave y rechazar con 403 las URL sin firma, alteradas o expiradas.
 - **Registros:** nunca se registra una URL firmada completa.
 

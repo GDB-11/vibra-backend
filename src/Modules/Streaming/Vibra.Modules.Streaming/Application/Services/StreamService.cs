@@ -1,4 +1,5 @@
 using BindSharp;
+using Vibra.Modules.Billing.Application.Contracts;
 using Vibra.Modules.Billing.Application.Services;
 using Vibra.Modules.Catalog.Application.Services;
 using Vibra.Modules.Identity.Application.Services;
@@ -44,15 +45,40 @@ internal sealed class StreamService : IStreamService
                     ? SignFullTrackAsync(trackId, cancellationToken)
                     : LockAsync(trackId, cancellationToken)));
 
+    public Task<Result<DownloadResponse, StreamingModuleError>> GetDownloadAsync(
+        Guid userCode, Guid trackCode, CancellationToken cancellationToken) =>
+        _tracks.FindReadyTrackIdAsync(trackCode, cancellationToken)
+            .MapErrorAsync(ToModuleError)
+            .BindAsync(trackId => _users.FindUserIdAsync(userCode, cancellationToken)
+                .MapErrorAsync(ToModuleError)
+                .BindAsync(userId => _entitlements.GetDownloadRightAsync(userId, trackId, cancellationToken)
+                    .MapErrorAsync(ToModuleError))
+                .BindAsync(right => right switch
+                {
+                    DownloadRight.Denied => Task.FromResult(Result<DownloadResponse, StreamingModuleError>.Failure(
+                        new StreamingModuleError.DownloadLocked())),
+                    DownloadRight.Permanent => SignDownloadAsync(trackId, null, cancellationToken),
+                    DownloadRight.Until until => SignDownloadAsync(trackId, until.End, cancellationToken),
+                }));
+
     private Task<Result<StreamResponse, StreamingModuleError>> SignFullTrackAsync(
+        long trackId, CancellationToken cancellationToken) =>
+        SignFullFileAsync(trackId, cancellationToken)
+            .MapAsync(signed => new StreamResponse(signed.Url, signed.ExpiresAt));
+
+    private Task<Result<DownloadResponse, StreamingModuleError>> SignDownloadAsync(
+        long trackId, DateTimeOffset? availableUntil, CancellationToken cancellationToken) =>
+        SignFullFileAsync(trackId, cancellationToken)
+            .MapAsync(signed => new DownloadResponse(signed.Url, signed.ExpiresAt, availableUntil));
+
+    private Task<Result<SignedUrl, StreamingModuleError>> SignFullFileAsync(
         long trackId, CancellationToken cancellationToken) =>
         _audioFiles.FindFullFileKeyAsync(trackId, cancellationToken)
             .MapErrorAsync(ToModuleError)
             .BindAsync(fileKey => fileKey is { } key
                 ? Result<Guid, StreamingModuleError>.Success(key)
                 : new StreamingModuleError.AudioNotAvailable())
-            .MapAsync(key => _signer.SignFullTrack(key))
-            .MapAsync(signed => new StreamResponse(signed.Url, signed.ExpiresAt));
+            .MapAsync(key => _signer.SignFullTrack(key));
 
     // Sin derecho nunca hay éxito, tenga o no vista previa la pista.
     private Task<Result<StreamResponse, StreamingModuleError>> LockAsync(

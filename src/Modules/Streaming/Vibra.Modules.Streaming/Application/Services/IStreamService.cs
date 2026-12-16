@@ -13,4 +13,11 @@ public interface IStreamService
     /// </summary>
     Task<Result<StreamResponse, StreamingModuleError>> GetStreamAsync(
         Guid userCode, Guid trackCode, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Devuelve la URL firmada de la pista completa junto con la duración del derecho; sin derecho, falla
+    /// con <see cref="StreamingModuleError.DownloadLocked"/>.
+    /// </summary>
+    Task<Result<DownloadResponse, StreamingModuleError>> GetDownloadAsync(
+        Guid userCode, Guid trackCode, CancellationToken cancellationToken);
 }

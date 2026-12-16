@@ -46,6 +46,13 @@ internal sealed class EntitlementService : IEntitlementService
                 : HasPurchasedAsync(userId, trackId, cancellationToken));
     }
 
+    public Task<Result<DownloadRight, BillingModuleError>> GetDownloadRightAsync(
+        long userId, long trackId, CancellationToken cancellationToken) =>
+        HasPurchasedAsync(userId, trackId, cancellationToken)
+            .BindAsync(purchased => purchased
+                ? Task.FromResult(Result<DownloadRight, BillingModuleError>.Success(new DownloadRight.Permanent()))
+                : FindSubscriptionRightAsync(userId, cancellationToken));
+
     public Task<Result<EntitlementsResponse, BillingModuleError>> GetAsync(
         Guid userCode, CancellationToken cancellationToken) =>
         _users.FindUserIdAsync(userCode, cancellationToken)
@@ -58,6 +65,19 @@ internal sealed class EntitlementService : IEntitlementService
             .MapErrorAsync(ToModuleError)
             .BindAsync(albumId => _purchases.CoversTrackAsync(userId, trackId, albumId, cancellationToken)
                 .MapErrorAsync(ToModuleError));
+
+    private Task<Result<DownloadRight, BillingModuleError>> FindSubscriptionRightAsync(
+        long userId, CancellationToken cancellationToken)
+    {
+        var now = _time.GetUtcNow();
+
+        return _subscriptions.FindLatestAsync(userId, now, cancellationToken)
+            .MapErrorAsync(ToModuleError)
+            .MapAsync<Subscription?, DownloadRight, BillingModuleError>(subscription =>
+                subscription?.IsActiveAt(now) == true
+                    ? new DownloadRight.Until(subscription.CurrentPeriodEnd)
+                    : new DownloadRight.Denied());
+    }
 
     private Task<Result<EntitlementsResponse, BillingModuleError>> ReadAsync(
         long userId, CancellationToken cancellationToken)
